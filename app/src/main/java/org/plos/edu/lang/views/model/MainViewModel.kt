@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.plos.edu.lang.engine.CardId
@@ -24,7 +25,6 @@ import org.plos.edu.lang.engine.RootOverview
 import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.engine.TrackId
 import org.plos.edu.lang.engine.WordDisposition
-import org.plos.edu.lang.engine.WordResolution
 import org.plos.edu.lang.modules.PassagePlayback
 import org.plos.edu.lang.modules.SpeechConductor
 import org.plos.edu.lang.modules.SpeechStatus
@@ -131,18 +131,7 @@ class MainViewModel @Inject constructor(
         overview: RootOverview,
         scope: InspectorScope = InspectorScope.LOOKUP,
     ) {
-        val resolution = WordResolution(
-            surface = overview.root.lemma,
-            root = overview.root,
-            matchedLexeme = null,
-            breakdown = overview.root.lemma,
-            appliedRule = null,
-            familyMembers = overview.members,
-            stage = overview.stage,
-            disposition = overview.disposition,
-            familiarityRatio = overview.familiarityRatio,
-        )
-        val inspector = WordInspectorState(resolution, scope)
+        val inspector = WordInspectorState(overview.toResolution(), scope)
         uiState.update { it.copy(activeSheet = ActiveSheet.Word(inspector)) }
     }
 
@@ -181,39 +170,48 @@ class MainViewModel @Inject constructor(
     }
 
     fun applyBatchDisposition(disposition: WordDisposition) {
-        val targets = uiState.value.lexiconBatch.selectedIds
-        if (targets.isEmpty()) return
-        viewModelScope.launch {
-            val count = gateway.updateWordDispositions(targets, disposition)
-            if (count <= 0) return@launch
-            val label = dispositionNoticeText(count, disposition)
-            val spec = buildNotice(label, NoticeUndoKind.WORD_DISPOSITION)
-            uiState.update {
-                it.copy(
-                    lexiconBatch = BatchSelectionState(),
-                    activeNotice = spec,
-                )
-            }
-        }
+        commitDisposition(
+            targets = uiState.value.lexiconBatch.selectedIds,
+            disposition = disposition,
+            fromBatch = true,
+        )
     }
 
     fun setWordsDisposition(
         rootIds: Set<RootId>,
         disposition: WordDisposition,
     ) {
-        if (rootIds.isEmpty()) return
+        commitDisposition(rootIds, disposition, fromBatch = false)
+    }
+
+    private fun commitDisposition(
+        targets: Set<RootId>,
+        disposition: WordDisposition,
+        fromBatch: Boolean,
+    ) {
+        if (targets.isEmpty()) return
         viewModelScope.launch {
-            val count = gateway.updateWordDispositions(rootIds, disposition)
+            val count = gateway.updateWordDispositions(targets, disposition)
             if (count <= 0) return@launch
             val label = dispositionNoticeText(count, disposition)
             val spec = buildNotice(label, NoticeUndoKind.WORD_DISPOSITION)
-            uiState.update { prev ->
-                val cleared = prev.activeSheet.takeUnless {
-                    it is ActiveSheet.Word
-                }
-                prev.copy(activeSheet = cleared, activeNotice = spec)
-            }
+            uiState.update { prev -> applyDispositionUi(prev, spec, fromBatch) }
         }
+    }
+
+    private fun applyDispositionUi(
+        prev: AppUiState,
+        spec: NoticeSpec,
+        fromBatch: Boolean,
+    ): AppUiState {
+        if (fromBatch) {
+            return prev.copy(
+                lexiconBatch = BatchSelectionState(),
+                activeNotice = spec,
+            )
+        }
+        val cleared = prev.activeSheet.takeUnless { it is ActiveSheet.Word }
+        return prev.copy(activeSheet = cleared, activeNotice = spec)
     }
 
     fun modifyLexiconFilter(transform: (LexiconFilter) -> LexiconFilter) {
@@ -371,8 +369,11 @@ class MainViewModel @Inject constructor(
     private fun observeStreams() {
         viewModelScope.launch {
             gateway.ensureSeeded()
+            val syncedWorkspace = gateway
+                .observeWorkspace()
+                .onEach(speech::syncWorkspace)
             combine(
-                gateway.observeWorkspace(),
+                syncedWorkspace,
                 speech.status,
                 speech.engines,
                 speech.playback,
@@ -384,7 +385,6 @@ class MainViewModel @Inject constructor(
 
     private fun applySnapshot(bundle: StreamBundle) {
         val workspace = bundle.workspace
-        speech.syncWorkspace(workspace)
         val topCard = workspace.sessionQueue.firstOrNull()
         uiState.update { prev ->
             val prevTopId = prev.workspace?.sessionQueue?.firstOrNull()?.id

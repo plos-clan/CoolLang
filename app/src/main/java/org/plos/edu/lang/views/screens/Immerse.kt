@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +48,9 @@ import org.plos.edu.lang.views.widgets.AppAlertSpec
 import org.plos.edu.lang.views.widgets.CompactFilterPill
 import org.plos.edu.lang.views.widgets.CompactSearchBar
 import org.plos.edu.lang.views.widgets.CompactSortPill
+import org.plos.edu.lang.views.widgets.CompactTextAction
 import org.plos.edu.lang.views.widgets.DialogAction
+import org.plos.edu.lang.views.widgets.MiniBadgeChip
 
 private data class PassageListSpec(
     val hits: List<PassageSearchHit>,
@@ -245,44 +245,20 @@ private fun CustomPassageActionsRow(
     passage: ImmersionPassage,
     viewModel: MainViewModel,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val btnPad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-    val btnMod = Modifier.height(28.dp)
-    val onExtract = { viewModel.customTracks.openForPassage(passage) }
-    val onEdit = {
-        val st = PassageEditorState.forPassage(passage)
-        viewModel.showSheet(ActiveSheet.PassageEditor(st))
-    }
-    val onDelete = { viewModel.deleteCustomPassage(passage) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(
-            onClick = onExtract,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(text = "提取生词", style = MaterialTheme.typography.labelMedium)
+        CompactTextAction("提取生词") {
+            viewModel.customTracks.openForPassage(passage)
         }
-        TextButton(
-            onClick = onEdit,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(text = "编辑", style = MaterialTheme.typography.labelMedium)
+        CompactTextAction("编辑") {
+            val st = PassageEditorState.forPassage(passage)
+            viewModel.showSheet(ActiveSheet.PassageEditor(st))
         }
-        TextButton(
-            onClick = onDelete,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(
-                text = "删除",
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.error,
-            )
+        CompactTextAction("删除", destructive = true) {
+            viewModel.deleteCustomPassage(passage)
         }
     }
 }
@@ -328,26 +304,6 @@ private fun PassageBadgesRow(
             }
             MiniBadgeChip(text = statusText, bgColor = bg, fgColor = fg)
         }
-    }
-}
-
-@Composable
-private fun MiniBadgeChip(
-    text: String,
-    bgColor: Color,
-    fgColor: Color,
-) {
-    val pad = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-    Surface(
-        color = bgColor,
-        contentColor = fgColor,
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        Text(
-            text = text,
-            modifier = pad,
-            style = MaterialTheme.typography.labelSmall,
-        )
     }
 }
 

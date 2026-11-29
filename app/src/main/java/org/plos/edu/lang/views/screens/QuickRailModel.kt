@@ -8,6 +8,7 @@ import kotlin.math.roundToInt
 import org.plos.edu.lang.engine.LexiconGroup
 import org.plos.edu.lang.engine.LexiconSort
 import org.plos.edu.lang.engine.RootId
+import org.plos.edu.lang.engine.TextChars
 import org.plos.edu.lang.views.model.LexiconSection
 
 private const val WORD_KEY_PREFIX: String = "w|"
@@ -220,13 +221,9 @@ data class QuickRailModel(
             return QuickRailModel(stops, slots, lastItem)
         }
 
-        private fun firstBaseLetter(lemma: String): Char? {
-            for (ch in lemma) {
-                val type = Character.getType(ch)
-                if (type == Character.NON_SPACING_MARK.toInt()) continue
-                if (ch.isLetter()) return ch.uppercaseChar()
-            }
-            return null
-        }
+        private fun firstBaseLetter(lemma: String): Char? =
+            lemma.firstOrNull { ch ->
+                !TextChars.isCombiningMark(ch) && ch.isLetter()
+            }?.uppercaseChar()
     }
 }

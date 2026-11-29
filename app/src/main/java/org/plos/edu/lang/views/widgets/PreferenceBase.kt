@@ -59,23 +59,11 @@ fun PreferenceClickableItem(
     spec: PreferenceRowSpec,
     onClick: () -> Unit,
 ) {
-    val rowMod = Modifier
-        .fillMaxWidth()
-        .heightIn(min = 76.dp)
-        .clickable(onClick = onClick)
-    val sub = spec.secondaryText
-    ListItem(
-        modifier = rowMod,
-        supportingContent = if (sub != null) {
-            { Text(text = sub) }
-        } else {
-            null
-        },
-        leadingContent = spec.icon,
-        trailingContent = spec.trailing,
-    ) {
-        Text(text = spec.text)
-    }
+    PreferenceBaseRow(
+        modifier = Modifier.clickable(onClick = onClick),
+        spec = spec,
+        trailing = spec.trailing,
+    )
 }
 
 @Composable
@@ -84,26 +72,35 @@ fun PreferenceSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val toggleMod = Modifier.toggleable(
+        value = checked,
+        role = Role.Switch,
+        onValueChange = onCheckedChange,
+    )
+    PreferenceBaseRow(
+        modifier = toggleMod,
+        spec = spec,
+        trailing = { Switch(checked = checked, onCheckedChange = null) },
+    )
+}
+
+@Composable
+private fun PreferenceBaseRow(
+    modifier: Modifier,
+    spec: PreferenceRowSpec,
+    trailing: (@Composable () -> Unit)?,
+) {
     val rowMod = Modifier
         .fillMaxWidth()
         .heightIn(min = 76.dp)
-        .toggleable(
-            value = checked,
-            role = Role.Switch,
-            onValueChange = onCheckedChange,
-        )
-    val sub = spec.secondaryText
+        .then(modifier)
     ListItem(
         modifier = rowMod,
-        supportingContent = if (sub != null) {
+        supportingContent = spec.secondaryText?.let { sub ->
             { Text(text = sub) }
-        } else {
-            null
         },
         leadingContent = spec.icon,
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = null)
-        },
+        trailingContent = trailing,
     ) {
         Text(text = spec.text)
     }

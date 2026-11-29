@@ -15,13 +15,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.plos.edu.lang.engine.GrammarExample
 import org.plos.edu.lang.engine.GrammarRule
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.views.model.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,12 +30,7 @@ fun GrammarSheet(
     rule: GrammarRule,
     viewModel: MainViewModel,
 ) {
-    val speech = remember(viewModel) {
-        SpeechCallbacks(
-            onNormal = viewModel.speech::speakNormal,
-            onSlow = viewModel.speech::speakSlow,
-        )
-    }
+    val speech = viewModel.speech.callbacks
     val bodyMod = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())

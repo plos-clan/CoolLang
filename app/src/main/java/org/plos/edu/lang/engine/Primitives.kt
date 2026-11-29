@@ -24,6 +24,22 @@ object StudyDayClock {
     }
 }
 
+object TextChars {
+    fun isCombiningMark(ch: Char): Boolean =
+        Character.getType(ch) == Character.NON_SPACING_MARK.toInt()
+
+    fun isCjk(ch: Char): Boolean = ch.code in 0x4E00..0x9FFF
+
+    fun stripCombining(raw: String): String {
+        if (raw.isEmpty()) return ""
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            if (!isCombiningMark(ch)) sb.append(ch)
+        }
+        return sb.toString()
+    }
+}
+
 @JvmInline
 value class LangCode(val value: String) {
     init {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,16 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -45,19 +38,19 @@ import org.plos.edu.lang.engine.LearnedTodayItem
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.RootOverview
 import org.plos.edu.lang.engine.TodayStudyKind
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.repository.LanguageWorkspace
 import org.plos.edu.lang.views.model.InspectorScope
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.widgets.AppIcon
 import org.plos.edu.lang.views.widgets.AudioPlayButton
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
+import org.plos.edu.lang.views.widgets.CompactTextAction
 import org.plos.edu.lang.views.widgets.FamiliarityRing
 import org.plos.edu.lang.views.widgets.InlineSensesText
-import org.plos.edu.lang.views.widgets.ObserveNoticeSnackbar
-import org.plos.edu.lang.views.widgets.SpeechCallbacks
+import org.plos.edu.lang.views.widgets.NoticeSnackbarHost
 import org.plos.edu.lang.views.widgets.SpokenVariantsRow
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 import org.plos.edu.lang.views.widgets.SymbolIcon
-import org.plos.edu.lang.views.widgets.TopBarTitle
 import org.plos.edu.lang.views.widgets.WordSensesBlock
 
 private data class TodaySection(
@@ -89,12 +82,7 @@ fun TodayLearned(
     DisposableEffect(Unit) {
         onDispose { viewModel.speech.stop() }
     }
-    val speech = remember(viewModel) {
-        SpeechCallbacks(
-            onNormal = viewModel.speech::speakNormal,
-            onSlow = viewModel.speech::speakSlow,
-        )
-    }
+    val speech = viewModel.speech.callbacks
     val trackRootIds = remember(workspace.activeTrack.rootIds) {
         workspace.activeTrack.rootIds.toHashSet()
     }
@@ -132,39 +120,27 @@ fun TodayLearned(
         },
         onInspect = viewModel::inspectRoot,
     )
-    val snackbarHost = remember { SnackbarHostState() }
-    ObserveNoticeSnackbar(state.activeNotice, snackbarHost, viewModel)
+    val topBar: @Composable () -> Unit = {
+        SubScreenTopBar("今日所学", onBack) {
+            if (allItems.size > 0) {
+                Text(
+                    text = "共 ${allItems.size} 词",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 16.dp),
+                )
+            }
+        }
+    }
     Scaffold(
-        topBar = { TodayTopBar(allItems.size, onBack) },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = topBar,
+        snackbarHost = { NoticeSnackbarHost(state.activeNotice, viewModel) },
     ) { innerPadding ->
         val bodyMod = Modifier
             .fillMaxSize()
             .padding(innerPadding)
         TodayListViewport(bodyMod, sections, env, actions)
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TodayTopBar(totalCount: Int, onBack: () -> Unit) {
-    TopAppBar(
-        expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle("今日所学") },
-        navigationIcon = {
-            IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-        },
-        actions = {
-            if (totalCount > 0) {
-                Text(
-                    text = "共 $totalCount 词",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 16.dp),
-                )
-            }
-        },
-    )
 }
 
 @Composable
@@ -346,14 +322,7 @@ private fun TodayExpandedBody(
     val rootId = root.id
     val firstEx = unit.examples.firstOrNull()
     val openDetail = {
-        val overview = RootOverview(
-            root = root,
-            members = item.familyMembers,
-            stage = mastery.stageOf(rootId),
-            disposition = mastery.dispositionOf(rootId),
-            stabilityDays = mastery.stabilityOf(rootId),
-            familiarityRatio = mastery.familiarityOf(rootId),
-        )
+        val overview = mastery.overviewOf(root, item.familyMembers)
         val scope = if (rootId in env.trackRootIds) {
             InspectorScope.IN_TRACK
         } else {
@@ -364,7 +333,6 @@ private fun TodayExpandedBody(
     val detailMod = Modifier
         .fillMaxWidth()
         .padding(start = 48.dp, end = 16.dp, bottom = 10.dp)
-    val btnPad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
     Column(
         modifier = detailMod,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -389,16 +357,7 @@ private fun TodayExpandedBody(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
-            TextButton(
-                onClick = openDetail,
-                contentPadding = btnPad,
-                modifier = Modifier.height(28.dp),
-            ) {
-                Text(
-                    text = "词条详情",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            CompactTextAction("词条详情", onClick = openDetail)
         }
     }
 }

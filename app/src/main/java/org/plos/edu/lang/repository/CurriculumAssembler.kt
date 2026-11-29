@@ -220,10 +220,11 @@ class CurriculumAssembler @Inject constructor(
         val items = ArrayList<LearnedTodayItem>(sortedEntries.size)
         for ((rawCardId, cardLogs) in sortedEntries) {
             val parsed = CardId(rawCardId).parse() ?: continue
-            val synRoot = UnitId(parsed.unitId).synthesizedRootId()
-            val unit = unitById[parsed.unitId] ?: synRoot?.let {
-                synthesizeForRoot(pack, it, concordance, null)
-            } ?: continue
+            val unit = unitById[parsed.unitId]
+                ?: UnitId(parsed.unitId).synthesizedRootId()?.let {
+                    synthesizeForRoot(pack, it, concordance, null)
+                }
+                ?: continue
             val root = pack.rootMap[unit.targetRootId] ?: continue
             val totalReps = stateById[rawCardId]?.reps ?: cardLogs.size
             val kind = if (cardLogs.size >= totalReps) {
@@ -249,12 +250,7 @@ class CurriculumAssembler @Inject constructor(
         rankOrder: Int?,
     ): StudyUnit? {
         val root = pack.rootMap[rootId] ?: return null
-        val base = root.examples
-        val conc = concordance[rootId]
-        val canAppend = conc != null &&
-            base.size < 2 &&
-            base.none { it.text.equals(conc.text, ignoreCase = true) }
-        val merged = if (canAppend) base + conc else base
+        val merged = appendConcordance(root.examples, concordance[rootId], 2)
         return StudyUnit(
             id = UnitId.forRoot(root.id),
             langCode = pack.profile.code,
@@ -280,15 +276,11 @@ class CurriculumAssembler @Inject constructor(
         val root = pack.rootMap[rootId]
         val unitEx = codec.decodeUnitExamples(unit.examplesJson)
         val baseExamples = unitEx.ifEmpty { root?.examples.orEmpty() }
-        val conc = concordance[rootId]
-        val canAppend = conc != null &&
-            baseExamples.size < 3 &&
-            baseExamples.none { it.text.equals(conc.text, ignoreCase = true) }
-        val mergedExamples = if (canAppend) {
-            baseExamples + conc
-        } else {
-            baseExamples
-        }
+        val mergedExamples = appendConcordance(
+            base = baseExamples,
+            extra = concordance[rootId],
+            maxSize = 3,
+        )
         return StudyUnit(
             id = UnitId(unit.id),
             langCode = pack.profile.code,
@@ -308,5 +300,16 @@ class CurriculumAssembler @Inject constructor(
             ),
             rankOrder = unit.rankOrder,
         )
+    }
+
+    private fun appendConcordance(
+        base: List<ExampleItem>,
+        extra: ExampleItem?,
+        maxSize: Int,
+    ): List<ExampleItem> {
+        val canAppend = extra != null &&
+            base.size < maxSize &&
+            base.none { it.text.equals(extra.text, ignoreCase = true) }
+        return if (canAppend) base + extra else base
     }
 }

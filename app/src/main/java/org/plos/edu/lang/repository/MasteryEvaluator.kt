@@ -6,12 +6,10 @@ import kotlin.math.ln
 import kotlin.math.min
 import org.plos.edu.lang.database.CardStateEntity
 import org.plos.edu.lang.database.ReviewLogEntity
-import org.plos.edu.lang.engine.DifficultyScore
 import org.plos.edu.lang.engine.ForecastSimInput
 import org.plos.edu.lang.engine.LearnerPreferences
 import org.plos.edu.lang.engine.MasterySnapshot
 import org.plos.edu.lang.engine.MemoryScheduler
-import org.plos.edu.lang.engine.MemoryState
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.ProgressAnalytics
 import org.plos.edu.lang.engine.RawLogSample
@@ -19,7 +17,6 @@ import org.plos.edu.lang.engine.RootEntry
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.SessionPlanResult
 import org.plos.edu.lang.engine.StabilityBucket
-import org.plos.edu.lang.engine.StabilityDays
 import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.engine.TimelineProjector
 import org.plos.edu.lang.engine.WordDisposition
@@ -56,17 +53,6 @@ class MasteryEvaluator @Inject constructor(
     private val scheduler: MemoryScheduler,
     private val timelineProjector: TimelineProjector,
 ) {
-    fun toMemoryState(entity: CardStateEntity): MemoryState =
-        MemoryState(
-            longStability = StabilityDays.clamped(entity.longStability),
-            shortStability = StabilityDays.clamped(entity.shortStability),
-            difficulty = DifficultyScore.clamped(entity.difficulty),
-            dueEpochMs = entity.dueEpochMs,
-            lastReviewEpochMs = entity.lastReviewEpochMs,
-            reps = entity.reps,
-            lapses = entity.lapses,
-        )
-
     fun evaluateMastery(input: MasteryEvalInput): MasterySnapshot {
         val roots = input.roots
         val byRoot = input.states.groupBy { RootId(it.rootId) }
@@ -83,7 +69,7 @@ class MasteryEvaluator @Inject constructor(
                 var s90Sum = 0.0
                 var rSum = 0.0
                 for (entity in linked) {
-                    val mem = toMemoryState(entity)
+                    val mem = entity.toMemoryState()
                     s90Sum += scheduler.s90Days(mem)
                     rSum += scheduler.retrievability(mem, input.nowMs)
                 }
@@ -153,7 +139,7 @@ class MasteryEvaluator @Inject constructor(
         val activeStates = input.cardStates.mapNotNull { card ->
             val rootDisp = mastery.dispositionOf(RootId(card.rootId))
             if (card.reps > 0 && rootDisp == WordDisposition.AUTO) {
-                toMemoryState(card)
+                card.toMemoryState()
             } else {
                 null
             }

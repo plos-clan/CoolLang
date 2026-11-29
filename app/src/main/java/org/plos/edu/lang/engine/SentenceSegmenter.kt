@@ -110,7 +110,7 @@ class SentenceSegmenter @Inject constructor() {
             }
             val boundaryReady = end >= len ||
                 body[end].isWhitespace() ||
-                isCjkChar(body[end])
+                TextChars.isCjk(body[end])
             if (!boundaryReady) {
                 i = end
                 continue
@@ -168,7 +168,4 @@ class SentenceSegmenter @Inject constructor() {
 
     private fun isSpeakerChar(ch: Char): Boolean =
         ch.isLetter() || ch == ' ' || ch == '\u0301'
-
-    private fun isCjkChar(ch: Char): Boolean =
-        ch.code in 0x4E00..0x9FFF
 }

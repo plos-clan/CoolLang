@@ -6,7 +6,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -53,11 +50,10 @@ import org.plos.edu.lang.views.model.InspectorScope
 import org.plos.edu.lang.views.model.LexiconSection
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.model.TrackModalState
-import org.plos.edu.lang.views.widgets.AppIcon
 import org.plos.edu.lang.views.widgets.CompactSearchBar
 import org.plos.edu.lang.views.widgets.FamiliarityRing
 import org.plos.edu.lang.views.widgets.InlineSensesText
-import org.plos.edu.lang.views.widgets.SymbolIcon
+import org.plos.edu.lang.views.widgets.RoundCheckDot
 
 private data class LexiconRowModel(
     val overview: RootOverview,
@@ -305,7 +301,7 @@ private fun CompactLexiconRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (model.batchActive) {
-                BatchCheckIndicator(model.selected)
+                RoundCheckDot(checked = model.selected)
                 Spacer(modifier = Modifier.width(10.dp))
             }
             FamiliarityRing(
@@ -364,26 +360,6 @@ private fun EmptyCustomBookPrompt(
         )
         FilledTonalButton(onClick = onExtract) {
             Text(text = "粘贴文本提取加词")
-        }
-    }
-}
-
-@Composable
-private fun BatchCheckIndicator(selected: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    val bgColor = if (selected) scheme.primary else Color.Transparent
-    val border = if (selected) null else BorderStroke(1.5.dp, scheme.outline)
-    Surface(
-        color = bgColor,
-        contentColor = scheme.onPrimary,
-        shape = CircleShape,
-        border = border,
-        modifier = Modifier.size(20.dp),
-    ) {
-        if (selected) {
-            Box(contentAlignment = Alignment.Center) {
-                SymbolIcon(AppIcon.CHECK, Modifier.size(14.dp))
-            }
         }
     }
 }

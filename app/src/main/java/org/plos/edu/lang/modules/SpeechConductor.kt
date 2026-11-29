@@ -46,6 +46,7 @@ class SpeechConductor @Inject constructor(
     val playback: StateFlow<PassagePlayback?> = playbackState.asStateFlow()
     val status: StateFlow<SpeechStatus> = speechEngine.status
     val engines: StateFlow<List<TtsEngineOption>> = speechEngine.engines
+    val callbacks: SpeechCallbacks = SpeechCallbacks(::speakNormal, ::speakSlow)
 
     private var activeWorkspace: LanguageWorkspace? = null
     private var observedCardId: CardId? = null
@@ -55,6 +56,13 @@ class SpeechConductor @Inject constructor(
     init {
         scope.launch {
             speechEngine.finishedTag.collect(::onUtteranceFinished)
+        }
+        scope.launch {
+            speechEngine.status.collect { currentStatus ->
+                if (currentStatus == SpeechStatus.READY) {
+                    tryDispatchPendingCard()
+                }
+            }
         }
     }
 
@@ -76,6 +84,12 @@ class SpeechConductor @Inject constructor(
             pendingAutoSpeakCardId = if (autoSpeakArmed) topCard.id else null
             autoSpeakArmed = false
         }
+        tryDispatchPendingCard()
+    }
+
+    private fun tryDispatchPendingCard() {
+        val workspace = activeWorkspace ?: return
+        val topCard = workspace.sessionQueue.firstOrNull() ?: return
         if (pendingAutoSpeakCardId != topCard.id) return
         val prefs = workspace.preferences
         if (!prefs.autoPlayAudio || playbackState.value != null) {

@@ -19,10 +19,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
@@ -30,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -58,9 +55,8 @@ import org.plos.edu.lang.modules.TtsEngineOption
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.theme.studyColors
 import org.plos.edu.lang.views.widgets.AppIcon
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 import org.plos.edu.lang.views.widgets.SymbolIcon
-import org.plos.edu.lang.views.widgets.TopBarTitle
 
 private enum class RecommendedEngine(
     val title: String,
@@ -119,7 +115,7 @@ fun SpeechSettings(
     val onSelectEngine: (String) -> Unit = { pkg ->
         viewModel.applyPreference(PreferenceMutation.TtsEngine(pkg))
     }
-    Scaffold(topBar = { SpeechTopBar(onBack) }) { innerPadding ->
+    Scaffold(topBar = { SubScreenTopBar("语音设置", onBack) }) { innerPadding ->
         val scrollMod = Modifier
             .fillMaxSize()
             .padding(innerPadding)
@@ -141,18 +137,6 @@ fun SpeechSettings(
             RecommendedEnginesCard(state.ttsEngines, context)
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SpeechTopBar(onBack: () -> Unit) {
-    TopAppBar(
-        expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle("语音设置") },
-        navigationIcon = {
-            IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-        },
-    )
 }
 
 @Composable

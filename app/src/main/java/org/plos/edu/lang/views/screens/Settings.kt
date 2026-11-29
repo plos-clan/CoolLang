@@ -9,17 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -30,16 +24,15 @@ import org.plos.edu.lang.Constants
 import org.plos.edu.lang.engine.PreferenceMutation
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.widgets.AppIcon
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
-import org.plos.edu.lang.views.widgets.ObserveNoticeSnackbar
+import org.plos.edu.lang.views.widgets.NoticeSnackbarHost
 import org.plos.edu.lang.views.widgets.PreferenceClickableItem
 import org.plos.edu.lang.views.widgets.PreferenceGroupTitle
 import org.plos.edu.lang.views.widgets.PreferenceList
 import org.plos.edu.lang.views.widgets.PreferenceRowSpec
 import org.plos.edu.lang.views.widgets.PreferenceSelectSpec
 import org.plos.edu.lang.views.widgets.PreferenceSwitchItem
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 import org.plos.edu.lang.views.widgets.SymbolIcon
-import org.plos.edu.lang.views.widgets.TopBarTitle
 
 data class SettingsNavCallbacks(
     val onBack: () -> Unit,
@@ -69,8 +62,6 @@ fun Settings(
     val workspace = state.workspace ?: return
     val prefs = workspace.preferences
     val context = LocalContext.current
-    val snackbarHost = remember { SnackbarHostState() }
-    ObserveNoticeSnackbar(state.activeNotice, snackbarHost, viewModel)
     val jsonMime = "application/json"
     val openTypes = arrayOf(jsonMime, "*/*")
     val createDoc = ActivityResultContracts.CreateDocument(jsonMime)
@@ -125,8 +116,8 @@ fun Settings(
         )
     }
     Scaffold(
-        topBar = { SettingsTopBar(nav.onBack) },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = { SubScreenTopBar("设置", nav.onBack) },
+        snackbarHost = { NoticeSnackbarHost(state.activeNotice, viewModel) },
     ) { innerPadding ->
         val scrollMod = Modifier
             .fillMaxSize()
@@ -209,16 +200,4 @@ fun Settings(
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SettingsTopBar(onBack: () -> Unit) {
-    TopAppBar(
-        expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle("设置") },
-        navigationIcon = {
-            IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-        },
-    )
 }

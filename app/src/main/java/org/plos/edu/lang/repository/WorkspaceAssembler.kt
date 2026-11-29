@@ -18,7 +18,6 @@ import org.plos.edu.lang.engine.LanguageProfile
 import org.plos.edu.lang.engine.LearnerPreferences
 import org.plos.edu.lang.engine.MemoryScheduler
 import org.plos.edu.lang.engine.MemoryState
-import org.plos.edu.lang.engine.NewWordOrder
 import org.plos.edu.lang.engine.QueuePlanInput
 import org.plos.edu.lang.engine.ReadingBookmark
 import org.plos.edu.lang.engine.RetentionTarget
@@ -30,8 +29,6 @@ import org.plos.edu.lang.engine.SessionPlanner
 import org.plos.edu.lang.engine.SessionQuota
 import org.plos.edu.lang.engine.StudyCard
 import org.plos.edu.lang.engine.StudyDayClock
-import org.plos.edu.lang.engine.StudyTrack
-import org.plos.edu.lang.engine.TrackId
 import org.plos.edu.lang.engine.UndoPreview
 import org.plos.edu.lang.engine.UndoRestoration
 import org.plos.edu.lang.engine.WordDisposition
@@ -46,7 +43,6 @@ sealed class UndoRecord {
 
     abstract fun restoredMemoryState(
         memStates: Map<String, MemoryState>,
-        evaluator: MasteryEvaluator,
     ): MemoryState?
 
     abstract fun isValidAgainst(logs: List<ReviewLogEntity>): Boolean
@@ -76,8 +72,7 @@ sealed class UndoRecord {
 
         override fun restoredMemoryState(
             memStates: Map<String, MemoryState>,
-            evaluator: MasteryEvaluator,
-        ): MemoryState? = previousState?.let(evaluator::toMemoryState)
+        ): MemoryState? = previousState?.toMemoryState()
 
         override fun isValidAgainst(logs: List<ReviewLogEntity>): Boolean =
             logs.maxOfOrNull { it.logId } == insertedLogId
@@ -106,7 +101,6 @@ sealed class UndoRecord {
 
         override fun restoredMemoryState(
             memStates: Map<String, MemoryState>,
-            evaluator: MasteryEvaluator,
         ): MemoryState? = memStates[cardId.value]
 
         override fun isValidAgainst(logs: List<ReviewLogEntity>): Boolean =
@@ -174,7 +168,7 @@ class WorkspaceAssembler @Inject constructor(
     private val curriculumAssembler: CurriculumAssembler,
 ) {
     fun computeNextReview(spec: ReviewStepSpec, nowMs: Long): ReviewCommit {
-        val existingState = spec.storedState?.let(evaluator::toMemoryState)
+        val existingState = spec.storedState?.toMemoryState()
         val dayStartMs = StudyDayClock.dayStartMs(nowMs)
         val schedCtx = SchedulingContext(
             cardId = spec.cardId,
@@ -209,15 +203,7 @@ class WorkspaceAssembler @Inject constructor(
                 .map(::RootId)
                 .filter { it in pack.rootMap }
                 .distinct()
-            StudyTrack(
-                id = TrackId(tr.id),
-                category = StudyTrack.CUSTOM_CATEGORY,
-                title = tr.title,
-                summary = tr.summary,
-                rootIds = validIds,
-                defaultOrder = NewWordOrder.fromTag(tr.defaultOrder),
-                isCustom = true,
-            )
+            tr.toStudyTrack(validIds)
         }
         val allTracks = userTracks + pack.tracks
         val chosenTrackId = input.prefs.trackFor(langCode)
@@ -248,7 +234,7 @@ class WorkspaceAssembler @Inject constructor(
             concordance = scanned.concordanceByRoot,
         )
         val memStates = cardStates.associate { entity ->
-            entity.cardId to evaluator.toMemoryState(entity)
+            entity.cardId to entity.toMemoryState()
         }
         val todayLogs = progress.reviewLogs.filter {
             it.reviewedAtMs >= dayStartMs
@@ -262,13 +248,10 @@ class WorkspaceAssembler @Inject constructor(
         val rootsToday = newTodayStates.mapTo(HashSet()) { state ->
             RootId(state.rootId)
         }
-        val aheadCutoff = nowMs + 20L * 60_000L
         val finishedToday = cardStates.count { state ->
-            if (state.cardId !in studiedTodayIds) return@count false
-            val dueNow = state.dueEpochMs <= nowMs
-            val shortRelearn = state.longStability < 1.0 &&
-                state.dueEpochMs <= aheadCutoff
-            !dueNow && !shortRelearn
+            state.cardId in studiedTodayIds &&
+                state.remainingSteps <= 0 &&
+                state.dueEpochMs > nowMs
         }
         val prefs = input.prefs
         val activeBonus = prefs.activeBonusToday(dayStartMs)
@@ -294,7 +277,7 @@ class WorkspaceAssembler @Inject constructor(
             dayStartMs = dayStartMs,
             quota = quota,
             rootsIntroducedToday = rootsToday,
-            recentCardIds = runtime.recentCards.toSet(),
+            recentCards = runtime.recentCards,
             priorityCardId = runtime.priorityCardId,
         )
         val sessionPlan = sessionPlanner.planSession(planInput)
@@ -361,7 +344,7 @@ class WorkspaceAssembler @Inject constructor(
             rawUnitId = parsed.unitId,
         ) ?: return null
         val root = pack.rootMap[unit.targetRootId] ?: return null
-        val priorState = record.restoredMemoryState(ctx.memStates, evaluator)
+        val priorState = record.restoredMemoryState(ctx.memStates)
         val schedCtx = SchedulingContext(
             cardId = record.cardId,
             current = priorState,
@@ -369,7 +352,7 @@ class WorkspaceAssembler @Inject constructor(
             dayStartEpochMs = dayStartMs,
             retention = ctx.retention,
         )
-        val phase = priorState?.phaseOn(dayStartMs) ?: CardPhase.NEW
+        val phase = priorState?.phase() ?: CardPhase.NEW
         val card = StudyCard(
             id = record.cardId,
             unit = unit,

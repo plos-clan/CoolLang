@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,14 @@ import org.plos.edu.lang.views.widgets.AppIcon
 import org.plos.edu.lang.views.widgets.CompactFilterPill
 import org.plos.edu.lang.views.widgets.CompactSortPill
 import org.plos.edu.lang.views.widgets.SymbolIcon
+
+private enum class BatchBtnKind { PRIMARY, TONAL, OUTLINED }
+
+private data class BatchBtnSpec(
+    val label: String,
+    val kind: BatchBtnKind,
+    val onClick: () -> Unit,
+)
 
 @Composable
 fun LexiconSummaryToolbar(
@@ -240,113 +249,87 @@ fun BatchActionDock(
     val rowMod = Modifier
         .fillMaxWidth()
         .padding(horizontal = 14.dp, vertical = 10.dp)
+    val specs = if (isCustomTrack) {
+        listOf(
+            BatchBtnSpec("标为熟知", BatchBtnKind.PRIMARY) {
+                viewModel.applyBatchDisposition(WordDisposition.MASTERED)
+            },
+            BatchBtnSpec("移出词书", BatchBtnKind.TONAL) {
+                viewModel.customTracks.removeFromActiveTrack(selectedIds)
+            },
+            BatchBtnSpec("恢复待学", BatchBtnKind.OUTLINED) {
+                viewModel.applyBatchDisposition(WordDisposition.AUTO)
+            },
+        )
+    } else {
+        listOf(
+            BatchBtnSpec("标熟", BatchBtnKind.PRIMARY) {
+                viewModel.applyBatchDisposition(WordDisposition.MASTERED)
+            },
+            BatchBtnSpec("不想背", BatchBtnKind.TONAL) {
+                viewModel.applyBatchDisposition(WordDisposition.IGNORED)
+            },
+            BatchBtnSpec(
+                label = "加词书",
+                kind = BatchBtnKind.TONAL,
+                onClick = viewModel.customTracks::addBatchToCustomBook,
+            ),
+            BatchBtnSpec("恢复", BatchBtnKind.OUTLINED) {
+                viewModel.applyBatchDisposition(WordDisposition.AUTO)
+            },
+        )
+    }
+    val gap = if (isCustomTrack) 8.dp else 6.dp
+    val hPad = if (isCustomTrack) 8.dp else 6.dp
+    val pad = PaddingValues(horizontal = hPad, vertical = 8.dp)
     Surface(
         color = scheme.surfaceContainerHigh,
         tonalElevation = 4.dp,
         shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (isCustomTrack) {
-            CustomBatchButtonsRow(rowMod, hasSelection, selectedIds, viewModel)
-        } else {
-            OfficialBatchButtonsRow(rowMod, hasSelection, viewModel)
+        Row(
+            modifier = rowMod,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            for (spec in specs) {
+                BatchDockButton(spec, hasSelection, pad)
+            }
         }
     }
 }
 
 @Composable
-private fun CustomBatchButtonsRow(
-    modifier: Modifier,
-    hasSelection: Boolean,
-    selectedIds: Set<RootId>,
-    viewModel: MainViewModel,
+private fun RowScope.BatchDockButton(
+    spec: BatchBtnSpec,
+    enabled: Boolean,
+    contentPadding: PaddingValues,
 ) {
-    val btnPad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Button(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.applyBatchDisposition(WordDisposition.MASTERED)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "标为熟知", maxLines = 1, softWrap = false)
-        }
-        FilledTonalButton(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.customTracks.removeFromActiveTrack(selectedIds)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "移出词书", maxLines = 1, softWrap = false)
-        }
-        OutlinedButton(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.applyBatchDisposition(WordDisposition.AUTO)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "恢复待学", maxLines = 1, softWrap = false)
-        }
+    val mod = Modifier.weight(1f)
+    val label: @Composable RowScope.() -> Unit = {
+        Text(text = spec.label, maxLines = 1, softWrap = false)
     }
-}
-
-@Composable
-private fun OfficialBatchButtonsRow(
-    modifier: Modifier,
-    hasSelection: Boolean,
-    viewModel: MainViewModel,
-) {
-    val btnPad = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Button(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.applyBatchDisposition(WordDisposition.MASTERED)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "标熟", maxLines = 1, softWrap = false)
-        }
-        FilledTonalButton(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.applyBatchDisposition(WordDisposition.IGNORED)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "不想背", maxLines = 1, softWrap = false)
-        }
-        FilledTonalButton(
-            enabled = hasSelection,
-            onClick = viewModel.customTracks::addBatchToCustomBook,
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "加词书", maxLines = 1, softWrap = false)
-        }
-        OutlinedButton(
-            enabled = hasSelection,
-            onClick = {
-                viewModel.applyBatchDisposition(WordDisposition.AUTO)
-            },
-            modifier = Modifier.weight(1f),
-            contentPadding = btnPad,
-        ) {
-            Text(text = "恢复", maxLines = 1, softWrap = false)
-        }
+    when (spec.kind) {
+        BatchBtnKind.PRIMARY -> Button(
+            onClick = spec.onClick,
+            enabled = enabled,
+            modifier = mod,
+            contentPadding = contentPadding,
+            content = label,
+        )
+        BatchBtnKind.TONAL -> FilledTonalButton(
+            onClick = spec.onClick,
+            enabled = enabled,
+            modifier = mod,
+            contentPadding = contentPadding,
+            content = label,
+        )
+        BatchBtnKind.OUTLINED -> OutlinedButton(
+            onClick = spec.onClick,
+            enabled = enabled,
+            modifier = mod,
+            contentPadding = contentPadding,
+            content = label,
+        )
     }
 }

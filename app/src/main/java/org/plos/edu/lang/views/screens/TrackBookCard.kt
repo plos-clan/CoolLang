@@ -5,17 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +27,7 @@ import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.model.TrackModalActions
 import org.plos.edu.lang.views.model.TrackModalState
+import org.plos.edu.lang.views.widgets.CompactTextAction
 import org.plos.edu.lang.views.widgets.TrackProgressBar
 
 internal data class TrackStatSummary(
@@ -196,7 +194,6 @@ private fun BookCardStatsRow(
         "在学 $learnCnt · 熟知 ${item.masteredCount} · 待学 ${item.unseenCount}"
     }
     val canBulkMaster = item.unseenCount + learnCnt > 0 && !track.id.isAll
-    val btnPad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -213,18 +210,7 @@ private fun BookCardStatsRow(
                 .padding(end = 8.dp),
         )
         if (canBulkMaster) {
-            TextButton(
-                onClick = onMarkAllMastered,
-                contentPadding = btnPad,
-                modifier = Modifier.height(28.dp),
-            ) {
-                Text(
-                    text = "整书标熟",
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+            CompactTextAction("整书标熟", onClick = onMarkAllMastered)
         }
     }
 }
@@ -234,45 +220,19 @@ private fun CustomBookActionsRow(
     track: StudyTrack,
     actions: TrackModalActions,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val btnPad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-    val btnMod = Modifier.height(28.dp)
-    val onAddWords = {
-        actions.open(TrackModalState.TextExtractor(targetTrackId = track.id))
-    }
-    val onRename = {
-        actions.open(TrackModalState.Rename(track.id, track.title))
-    }
-    val onDelete = { actions.deleteTrack(track) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(
-            onClick = onAddWords,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(text = "加词", style = MaterialTheme.typography.labelMedium)
+        CompactTextAction("加词") {
+            actions.open(TrackModalState.TextExtractor(track.id))
         }
-        TextButton(
-            onClick = onRename,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(text = "改名", style = MaterialTheme.typography.labelMedium)
+        CompactTextAction("改名") {
+            actions.open(TrackModalState.Rename(track.id, track.title))
         }
-        TextButton(
-            onClick = onDelete,
-            contentPadding = btnPad,
-            modifier = btnMod,
-        ) {
-            Text(
-                text = "删除",
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.error,
-            )
+        CompactTextAction("删除", destructive = true) {
+            actions.deleteTrack(track)
         }
     }
 }

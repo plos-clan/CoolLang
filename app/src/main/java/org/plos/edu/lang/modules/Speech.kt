@@ -35,6 +35,11 @@ data class UtteranceRequest(
     val utteranceTag: String = "",
 )
 
+data class SpeechCallbacks(
+    val onNormal: (String) -> Unit,
+    val onSlow: (String) -> Unit,
+)
+
 abstract class SpeechEngine {
     abstract val status: StateFlow<SpeechStatus>
     abstract val engines: StateFlow<List<TtsEngineOption>>
@@ -51,6 +56,39 @@ abstract class SpeechEngine {
     abstract fun release()
 }
 
+private class EngineSession(
+    context: Context,
+    val requestedPkg: String?,
+    val autoPromote: Boolean,
+    onInit: (EngineSession, Int) -> Unit,
+) {
+    var ready: Boolean = false
+    var boundPkg: String = ""
+    var boundTag: String = ""
+    private var closed: Boolean = false
+
+    val tts: TextToSpeech = if (requestedPkg != null) {
+        TextToSpeech(
+            context,
+            { code -> if (!closed) onInit(this, code) },
+            requestedPkg,
+        )
+    } else {
+        TextToSpeech(context) { code ->
+            if (!closed) onInit(this, code)
+        }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        ready = false
+        boundTag = ""
+        tts.stop()
+        tts.shutdown()
+    }
+}
+
 @Singleton
 class SystemSpeechEngine @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -60,13 +98,9 @@ class SystemSpeechEngine @Inject constructor(
     private val finishedEvents = MutableSharedFlow<String>(
         extraBufferCapacity = 8,
     )
-    private var engineReady = false
-    private var currentTag = "id-ID"
-    private var requestedPkg: String = ""
-    private var pendingTargetPkg: String? = null
-    private var activeBoundPkg: String = ""
-    private var fallbackAttempted = false
-    private var tts: TextToSpeech? = null
+    private var currentTag: String = ""
+    private var requestedPkg: String? = null
+    private var activeSession: EngineSession? = null
 
     override val status: StateFlow<SpeechStatus> = statusState.asStateFlow()
     override val engines: StateFlow<List<TtsEngineOption>> =
@@ -74,53 +108,62 @@ class SystemSpeechEngine @Inject constructor(
     override val finishedTag: SharedFlow<String> =
         finishedEvents.asSharedFlow()
 
-    init {
-        bindEngine(null)
-    }
-
     override fun configure(localeTag: String, enginePkg: String) {
         currentTag = localeTag
-        if (enginePkg != requestedPkg || tts == null) {
+        val session = activeSession
+        if (enginePkg != requestedPkg || session == null) {
             requestedPkg = enginePkg
-            fallbackAttempted = false
-            bindEngine(enginePkg.ifBlank { null })
+            bindSession(enginePkg.ifBlank { null }, enginePkg.isBlank())
             return
         }
-        if (engineReady) applyBestVoice(localeTag)
+        if (!session.ready) return
+        if (session.boundTag == localeTag &&
+            statusState.value == SpeechStatus.READY
+        ) {
+            return
+        }
+        applyVoice(session, localeTag, allowDefer = true)
     }
 
     override fun refreshCatalog() {
-        val activeTts = tts
-        if (activeTts == null || !engineReady) {
-            fallbackAttempted = false
-            bindEngine(requestedPkg.ifBlank { null })
+        val prefPkg = requestedPkg ?: return
+        val session = activeSession
+        if (session == null || !session.ready) {
+            bindSession(prefPkg.ifBlank { null }, prefPkg.isBlank())
             return
         }
-        val installed = activeTts.engines
-        val preferred = resolveTargetPkg(installed, activeTts.defaultEngine)
-        if (preferred.isNotEmpty() && preferred != activeBoundPkg) {
-            fallbackAttempted = false
-            bindEngine(preferred)
+        val installed = runCatching { session.tts.engines }.getOrNull()
+            .orEmpty()
+        val sysDefault = session.tts.defaultEngine.orEmpty()
+        val preferred = resolveTargetPkg(installed, sysDefault)
+        if (preferred.isNotEmpty() && preferred != session.boundPkg) {
+            bindSession(preferred, autoPromote = false)
             return
         }
-        publishEngines(installed)
-        applyBestVoice(currentTag)
+        publishEngines(installed, session.boundPkg)
+        if (currentTag.isNotEmpty()) {
+            applyVoice(session, currentTag, allowDefer = false)
+        }
     }
 
     override fun speak(request: UtteranceRequest) {
         val cleanText = stripStressMarks(request.text)
-        if (cleanText.isBlank() || !engineReady) return
-        val activeTts = tts ?: return
-        if (request.localeTag != currentTag) {
-            currentTag = request.localeTag
-            applyBestVoice(request.localeTag)
+        if (cleanText.isBlank()) return
+        currentTag = request.localeTag
+        val session = activeSession ?: return
+        if (!session.ready) return
+        val needsBind = session.boundTag != request.localeTag ||
+            statusState.value != SpeechStatus.READY
+        if (needsBind &&
+            !applyVoice(session, request.localeTag, allowDefer = false)
+        ) {
+            return
         }
-        if (statusState.value != SpeechStatus.READY) return
-        activeTts.setSpeechRate(request.rate)
+        session.tts.setSpeechRate(request.rate)
         val utteranceId = request.utteranceTag.ifEmpty {
             "utt_${System.nanoTime()}"
         }
-        activeTts.speak(
+        session.tts.speak(
             cleanText,
             TextToSpeech.QUEUE_FLUSH,
             null,
@@ -129,77 +172,70 @@ class SystemSpeechEngine @Inject constructor(
     }
 
     override fun stop() {
-        tts?.stop()
+        activeSession?.tts?.stop()
     }
 
     override fun release() {
-        val activeTts = tts ?: return
-        activeTts.stop()
-        activeTts.shutdown()
-        tts = null
-        pendingTargetPkg = null
-        activeBoundPkg = ""
-        engineReady = false
+        activeSession?.close()
+        activeSession = null
     }
 
-    private fun stripStressMarks(raw: String): String {
-        if (raw.indexOf('\u0301') < 0) return raw
-        val sb = StringBuilder(raw.length)
-        for (ch in raw) {
-            if (ch != '\u0301') sb.append(ch)
-        }
-        return sb.toString()
-    }
-
-    private fun bindEngine(targetPkg: String?) {
-        tts?.stop()
-        tts?.shutdown()
-        engineReady = false
+    private fun bindSession(targetPkg: String?, autoPromote: Boolean) {
+        activeSession?.close()
         statusState.value = SpeechStatus.INITIALIZING
-        pendingTargetPkg = targetPkg
-        tts = if (targetPkg != null) {
-            TextToSpeech(context, ::onEngineInitialized, targetPkg)
-        } else {
-            TextToSpeech(context, ::onEngineInitialized)
-        }
+        activeSession = EngineSession(
+            context = context,
+            requestedPkg = targetPkg,
+            autoPromote = autoPromote,
+            onInit = ::onSessionInitialized,
+        )
     }
 
-    private fun onEngineInitialized(resultCode: Int) {
+    private fun onSessionInitialized(session: EngineSession, resultCode: Int) {
+        if (session !== activeSession) {
+            session.close()
+            return
+        }
         if (resultCode != TextToSpeech.SUCCESS) {
-            if (!fallbackAttempted && pendingTargetPkg != null) {
-                fallbackAttempted = true
-                bindEngine(null)
-                return
+            if (session.requestedPkg != null) {
+                bindSession(null, autoPromote = false)
+            } else {
+                session.close()
+                activeSession = null
+                statusState.value = SpeechStatus.UNAVAILABLE
             }
-            engineReady = false
-            statusState.value = SpeechStatus.UNAVAILABLE
             return
         }
-        val activeTts = tts ?: return
-        val installed = activeTts.engines
-        val sysDefault = activeTts.defaultEngine.orEmpty()
+        val installed = runCatching { session.tts.engines }.getOrNull()
+            .orEmpty()
+        val sysDefault = session.tts.defaultEngine.orEmpty()
+        val actualPkg = session.requestedPkg ?: sysDefault
         val chosenPkg = resolveTargetPkg(installed, sysDefault)
-        val currentActual = pendingTargetPkg ?: sysDefault
-        if (pendingTargetPkg == null &&
+        if (session.autoPromote &&
             chosenPkg.isNotEmpty() &&
-            chosenPkg != currentActual
+            chosenPkg != actualPkg
         ) {
-            bindEngine(chosenPkg)
+            bindSession(chosenPkg, autoPromote = false)
             return
         }
-        activeBoundPkg = currentActual
-        publishEngines(installed)
-        attachProgressListener(activeTts)
-        engineReady = true
-        applyBestVoice(currentTag)
+        session.boundPkg = actualPkg
+        session.ready = true
+        publishEngines(installed, actualPkg)
+        attachProgressListener(session.tts)
+        if (currentTag.isNotEmpty()) {
+            applyVoice(session, currentTag, allowDefer = true)
+        }
     }
 
-    private fun publishEngines(installed: List<TextToSpeech.EngineInfo>) {
+    private fun publishEngines(
+        installed: List<TextToSpeech.EngineInfo>,
+        activePkg: String,
+    ) {
         enginesState.value = installed.map { info ->
             TtsEngineOption(
                 packageName = info.name,
                 label = info.label,
-                isActive = info.name == activeBoundPkg,
+                isActive = info.name == activePkg,
             )
         }
     }
@@ -208,10 +244,9 @@ class SystemSpeechEngine @Inject constructor(
         installed: List<TextToSpeech.EngineInfo>,
         sysDefault: String,
     ): String {
-        if (requestedPkg.isNotBlank() &&
-            installed.any { it.name == requestedPkg }
-        ) {
-            return requestedPkg
+        val prefPkg = requestedPkg.orEmpty()
+        if (prefPkg.isNotBlank() && installed.any { it.name == prefPkg }) {
+            return prefPkg
         }
         val ranked = installed.minByOrNull { enginePriority(it.name) }
         return ranked?.name ?: sysDefault
@@ -255,25 +290,44 @@ class SystemSpeechEngine @Inject constructor(
         activeTts.setOnUtteranceProgressListener(listener)
     }
 
-    private fun applyBestVoice(localeTag: String) {
-        val activeTts = tts ?: return
+    private fun applyVoice(
+        session: EngineSession,
+        localeTag: String,
+        allowDefer: Boolean,
+    ): Boolean {
         val locale = Locale.forLanguageTag(localeTag)
-        val availability = activeTts.setLanguage(locale)
-        val langReady = availability != TextToSpeech.LANG_MISSING_DATA &&
-            availability != TextToSpeech.LANG_NOT_SUPPORTED
-        val bestVoice = selectHighestQualityVoice(activeTts, locale)
-        val voiceResult = if (bestVoice != null) {
-            runCatching { activeTts.setVoice(bestVoice) }
-                .getOrDefault(TextToSpeech.ERROR)
-        } else {
-            TextToSpeech.ERROR
+        val availability = runCatching {
+            session.tts.setLanguage(locale)
+        }.getOrDefault(TextToSpeech.ERROR)
+        val voices = runCatching { session.tts.voices }.getOrNull()
+        val bestVoice = selectHighestQualityVoice(voices, locale)
+        val voiceOk = bestVoice != null && runCatching {
+            session.tts.setVoice(bestVoice)
+        }.getOrDefault(TextToSpeech.ERROR) == TextToSpeech.SUCCESS
+        if (availability >= TextToSpeech.LANG_AVAILABLE || voiceOk) {
+            session.boundTag = localeTag
+            statusState.value = SpeechStatus.READY
+            return true
         }
-        val voiceReady = voiceResult == TextToSpeech.SUCCESS
-        statusState.value = if (langReady || voiceReady) {
-            SpeechStatus.READY
+        session.boundTag = ""
+        val transient = availability == TextToSpeech.ERROR_SERVICE ||
+            availability == TextToSpeech.ERROR_NOT_INSTALLED_YET ||
+            (voices.isNullOrEmpty() && availability == TextToSpeech.ERROR)
+        statusState.value = if (allowDefer && transient) {
+            SpeechStatus.INITIALIZING
         } else {
             SpeechStatus.VOICE_MISSING
         }
+        return false
+    }
+
+    private fun stripStressMarks(raw: String): String {
+        if (raw.indexOf('\u0301') < 0) return raw
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            if (ch != '\u0301') sb.append(ch)
+        }
+        return sb.toString()
     }
 
     private fun canonicalLang(code: String): String {
@@ -282,11 +336,10 @@ class SystemSpeechEngine @Inject constructor(
     }
 
     private fun selectHighestQualityVoice(
-        activeTts: TextToSpeech,
+        allVoices: Set<Voice>?,
         targetLocale: Locale,
     ): Voice? {
-        val allVoices = runCatching { activeTts.voices }.getOrNull()
-            ?: return null
+        if (allVoices.isNullOrEmpty()) return null
         val targetLang = canonicalLang(targetLocale.language)
         val targetCountry = targetLocale.country
         val candidates = allVoices.filter { v ->

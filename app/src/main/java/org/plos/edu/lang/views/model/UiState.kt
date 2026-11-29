@@ -11,6 +11,7 @@ import org.plos.edu.lang.engine.PassageSearchHit
 import org.plos.edu.lang.engine.PassageSort
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.RootOverview
+import org.plos.edu.lang.engine.TextChars
 import org.plos.edu.lang.engine.TrackId
 import org.plos.edu.lang.engine.WordResolution
 import org.plos.edu.lang.modules.PassagePlayback
@@ -239,7 +240,7 @@ data class LexiconFilter(
             LexiconSort.PACK_ORDER -> raw
             LexiconSort.FREQUENCY -> raw.sortedBy { it.root.frequencyRank }
             LexiconSort.ALPHABETICAL -> raw.sortedBy {
-                alphaKey(it.root.lemma)
+                TextChars.stripCombining(it.root.lemma).lowercase()
             }
             LexiconSort.FAMILIARITY_ASC -> raw.sortedWith(
                 compareBy<RootOverview> { it.familiarityRatio }
@@ -252,16 +253,6 @@ data class LexiconFilter(
                     .thenBy { it.root.frequencyRank },
             )
         }
-
-    private fun alphaKey(lemma: String): String {
-        val sb = StringBuilder(lemma.length)
-        for (ch in lemma) {
-            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
-                sb.append(ch.lowercaseChar())
-            }
-        }
-        return sb.toString()
-    }
 }
 
 data class PassageFilter(

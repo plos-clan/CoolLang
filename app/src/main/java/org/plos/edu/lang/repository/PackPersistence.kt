@@ -27,7 +27,6 @@ import org.plos.edu.lang.engine.LanguageProfile
 import org.plos.edu.lang.engine.LexemeEntry
 import org.plos.edu.lang.engine.LexemeId
 import org.plos.edu.lang.engine.MorphologyEngine
-import org.plos.edu.lang.engine.NewWordOrder
 import org.plos.edu.lang.engine.PosSense
 import org.plos.edu.lang.engine.PosSenseDto
 import org.plos.edu.lang.engine.RootEntry
@@ -91,16 +90,9 @@ class PackPersistence @Inject constructor(
     suspend fun persistImportedPack(
         payload: LanguagePackPayload,
     ): LanguageProfile {
-        persistPayload(payload)
+        val langEntity = persistPayload(payload)
         cachedPack = null
-        val dto = payload.profile
-        return LanguageProfile(
-            code = LangCode(dto.code),
-            targetName = dto.targetName,
-            localizedName = dto.localizedName,
-            sourceName = dto.sourceName,
-            ttsLocaleTag = dto.ttsLocaleTag,
-        )
+        return LoadedLanguagePack.profileOf(langEntity)
     }
 
     suspend fun resolvePack(entity: LanguageEntity): LoadedLanguagePack {
@@ -127,24 +119,17 @@ class PackPersistence @Inject constructor(
                 functionSummary = rule.functionSummary,
             )
         }
-        val roots = loadAllRoots(code, langCode)
+        val roots = loadPaged(4096) { limit, offset ->
+            dao.loadRootsPage(code, limit, offset).map { root ->
+                toRootEntry(langCode, root)
+            }
+        }
         val rootIdSet = roots.mapTo(HashSet(roots.size)) { it.id }
         val storedTracks = dao.loadBundledTracks(code).mapNotNull { tr ->
             val validIds = CsvCodec.decode(tr.rootIdsCsv)
                 .map(::RootId)
                 .filter { it in rootIdSet }
-            if (validIds.isEmpty()) {
-                null
-            } else {
-                StudyTrack(
-                    id = TrackId(tr.id),
-                    category = tr.category.ifBlank { "推荐词书" },
-                    title = tr.title,
-                    summary = tr.summary,
-                    rootIds = validIds,
-                    defaultOrder = NewWordOrder.fromTag(tr.defaultOrder),
-                )
-            }
+            if (validIds.isEmpty()) null else tr.toStudyTrack(validIds)
         }
         val allTrack = StudyTrack(
             id = TrackId.ALL,
@@ -157,7 +142,11 @@ class PackPersistence @Inject constructor(
         val defaultTid = entity.defaultTrackId
             .takeIf { it.isNotBlank() }
             ?.let(::TrackId)
-        val lexemes = loadAllLexemes(code, langCode)
+        val lexemes = loadPaged(1024) { limit, offset ->
+            dao.loadLexemesPage(code, limit, offset).map { lex ->
+                toLexemeEntry(langCode, lex)
+            }
+        }
         val grammarRules = dao.loadGrammarRules(code).map { rule ->
             GrammarRule(
                 id = RuleId(rule.id),
@@ -187,7 +176,9 @@ class PackPersistence @Inject constructor(
         return built
     }
 
-    private suspend fun persistPayload(payload: LanguagePackPayload) {
+    private suspend fun persistPayload(
+        payload: LanguagePackPayload,
+    ): LanguageEntity {
         val code = payload.profile.code
         val langEntity = LanguageEntity(
             code = code,
@@ -335,20 +326,19 @@ class PackPersistence @Inject constructor(
             dao.upsertPassageLines(lineEntities)
             dao.upsertGrammarRules(grammarEntities)
         }
+        return langEntity
     }
 
-    private suspend fun loadAllRoots(
-        code: String,
-        langCode: LangCode,
-    ): List<RootEntry> {
-        val out = ArrayList<RootEntry>(4096)
+    private suspend inline fun <T> loadPaged(
+        initialCapacity: Int,
+        fetchPage: (Int, Int) -> List<T>,
+    ): List<T> {
+        val out = ArrayList<T>(initialCapacity)
         val pageSize = 4000
         var offset = 0
         while (true) {
-            val page = dao.loadRootsPage(code, pageSize, offset)
-            for (root in page) {
-                out.add(toRootEntry(langCode, root))
-            }
+            val page = fetchPage(pageSize, offset)
+            out.addAll(page)
             if (page.size < pageSize) break
             offset += pageSize
         }
@@ -370,24 +360,6 @@ class PackPersistence @Inject constructor(
         examples = ExampleItem.decodeLines(root.examplesLines),
         frequencyRank = root.frequencyRank,
     )
-
-    private suspend fun loadAllLexemes(
-        code: String,
-        langCode: LangCode,
-    ): List<LexemeEntry> {
-        val out = ArrayList<LexemeEntry>(1024)
-        val pageSize = 4000
-        var offset = 0
-        while (true) {
-            val page = dao.loadLexemesPage(code, pageSize, offset)
-            for (lex in page) {
-                out.add(toLexemeEntry(langCode, lex))
-            }
-            if (page.size < pageSize) break
-            offset += pageSize
-        }
-        return out
-    }
 
     private fun toLexemeEntry(
         langCode: LangCode,

@@ -230,14 +230,20 @@ class TimelineProjector @Inject constructor(
         nowMs: Long,
         retention: RetentionTarget,
     ): MemoryState {
-        val ctx = SchedulingContext(
-            cardId = SIM_CARD_ID,
-            current = current,
-            nowEpochMs = nowMs,
-            dayStartEpochMs = dayStartMs,
-            retention = retention,
-        )
-        return scheduler.commit(ctx, ReviewGrade.GOOD).nextState
+        var state = current
+        var stepNow = nowMs
+        do {
+            val ctx = SchedulingContext(
+                cardId = SIM_CARD_ID,
+                current = state,
+                nowEpochMs = stepNow,
+                dayStartEpochMs = dayStartMs,
+                retention = retention,
+            )
+            state = scheduler.commit(ctx, ReviewGrade.GOOD).nextState
+            stepNow = state.dueEpochMs
+        } while (state.isLearning)
+        return state
     }
 
     private fun resolveFinishDays(

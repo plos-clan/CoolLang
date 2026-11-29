@@ -19,8 +19,10 @@ private const val DR_MAX: Double = 0.9999
 private const val MIN_T: Double = 1.0 / 86_400.0
 private const val NEWTON_ITERS: Int = 7
 private const val BISECTION_ITERS: Int = 50
-private const val SUB_DAY_CUTOFF_DAYS: Double = 0.979
-private const val MIN_RELEARN_MINS: Long = 5L
+private const val STEP_FIRST_MINS: Long = 1L
+private const val STEP_HARD_FIRST_MINS: Long = 6L
+private const val STEP_FINAL_MINS: Long = 10L
+private const val FULL_LEARN_STEPS: Int = 2
 private const val SLOW_BLOCK_START: Int = 7
 private const val FAST_BLOCK_START: Int = 15
 private const val MEAN_REVERT_RATING: Int = 4
@@ -107,6 +109,7 @@ private data class CurveSample(
 private data class AlignedSchedule(
     val dueEpochMs: Long,
     val label: String,
+    val remainingSteps: Int,
 )
 
 @Singleton
@@ -165,10 +168,12 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
             updatedTraces(context.nowEpochMs, previous, grade)
         }
         val rawDays = solveIntervalDays(context.retention.value, traces)
-        val schedule = alignSchedule(rawDays, context)
+        val schedule = resolveSchedule(grade, rawDays, context)
         val prevReps = previous?.reps ?: 0
         val prevLapses = previous?.lapses ?: 0
-        val isLapse = previous != null && grade == ReviewGrade.AGAIN
+        val isLapse = previous != null &&
+            !previous.isLearning &&
+            grade == ReviewGrade.AGAIN
         val addedLapse = if (isLapse) 1 else 0
         val state = MemoryState(
             longStability = StabilityDays.clamped(traces.sSlow),
@@ -178,6 +183,7 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
             lastReviewEpochMs = context.nowEpochMs,
             reps = prevReps + 1,
             lapses = prevLapses + addedLapse,
+            remainingSteps = schedule.remainingSteps,
         )
         return GradeOption(
             grade = grade,
@@ -377,26 +383,68 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
         return (0.5 * (lo + hi)).coerceIn(0.0, S_MAX)
     }
 
-    private fun alignSchedule(
+    private fun resolveSchedule(
+        grade: ReviewGrade,
         rawDays: Double,
         context: SchedulingContext,
     ): AlignedSchedule {
-        if (rawDays < SUB_DAY_CUTOFF_DAYS) {
-            val mins = max(MIN_RELEARN_MINS, (rawDays * 1440.0).roundToLong())
-            val dueMs = context.nowEpochMs + mins * 60_000L
-            val label = if (mins < 60L) {
-                "${mins}分"
-            } else {
-                val hours = max(1L, (mins.toDouble() / 60.0).roundToLong())
-                "${hours}时"
+        val nowMs = context.nowEpochMs
+        val prev = context.current ?: return when (grade) {
+            ReviewGrade.AGAIN -> {
+                stepSchedule(STEP_FIRST_MINS, FULL_LEARN_STEPS, nowMs)
             }
-            return AlignedSchedule(dueEpochMs = dueMs, label = label)
+            ReviewGrade.HARD -> stepSchedule(STEP_HARD_FIRST_MINS, 1, nowMs)
+            ReviewGrade.GOOD -> graduateSchedule(rawDays, context)
         }
+        if (!prev.isLearning) {
+            if (grade == ReviewGrade.AGAIN) {
+                return stepSchedule(STEP_FIRST_MINS, FULL_LEARN_STEPS, nowMs)
+            }
+            return graduateSchedule(rawDays, context)
+        }
+        val curSteps = prev.remainingSteps
+        val hardMins = if (curSteps >= FULL_LEARN_STEPS) {
+            STEP_HARD_FIRST_MINS
+        } else {
+            STEP_FINAL_MINS
+        }
+        return when (grade) {
+            ReviewGrade.AGAIN -> {
+                stepSchedule(STEP_FIRST_MINS, FULL_LEARN_STEPS, nowMs)
+            }
+            ReviewGrade.HARD -> stepSchedule(hardMins, curSteps, nowMs)
+            ReviewGrade.GOOD -> {
+                if (curSteps > 1) {
+                    stepSchedule(STEP_FINAL_MINS, curSteps - 1, nowMs)
+                } else {
+                    graduateSchedule(rawDays, context)
+                }
+            }
+        }
+    }
+
+    private fun stepSchedule(
+        mins: Long,
+        steps: Int,
+        nowMs: Long,
+    ): AlignedSchedule = AlignedSchedule(
+        dueEpochMs = nowMs + mins * 60_000L,
+        label = "${mins}分",
+        remainingSteps = steps,
+    )
+
+    private fun graduateSchedule(
+        rawDays: Double,
+        context: SchedulingContext,
+    ): AlignedSchedule {
         val calendarDays = max(1L, rawDays.roundToLong())
         val dueMs = context.dayStartEpochMs +
             calendarDays * StudyDayClock.MILLIS_PER_DAY
-        val label = formatCalendarDays(calendarDays)
-        return AlignedSchedule(dueEpochMs = dueMs, label = label)
+        return AlignedSchedule(
+            dueEpochMs = dueMs,
+            label = formatCalendarDays(calendarDays),
+            remainingSteps = 0,
+        )
     }
 
     private fun formatCalendarDays(days: Long): String {

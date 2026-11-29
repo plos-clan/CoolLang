@@ -31,7 +31,7 @@ data class QueuePlanInput(
     val dayStartMs: Long,
     val quota: SessionQuota,
     val rootsIntroducedToday: Set<RootId>,
-    val recentCardIds: Set<CardId>,
+    val recentCards: List<CardId>,
     val priorityCardId: CardId?,
 )
 
@@ -51,6 +51,7 @@ class SessionPlanner @Inject constructor(
         val relearnSeeds = ArrayList<CardSeed>()
         val unseenCandidates = ArrayList<CardSeed>()
         val blockedNewRoots = HashSet<RootId>(input.rootsIntroducedToday)
+        val recentSet = input.recentCards.toHashSet()
         val aheadCutoff = input.nowMs + LEARN_AHEAD_MS
         val lang = input.langCode.value
         for (unit in input.units) {
@@ -67,12 +68,11 @@ class SessionPlanner @Inject constructor(
                 continue
             }
             val isDueNow = state.dueEpochMs <= input.nowMs
-            val isShortRelearn = state.longStability.value < 1.0 &&
+            val isLearningDue = state.isLearning &&
                 state.dueEpochMs <= aheadCutoff
-            if (!isDueNow && !isShortRelearn) continue
-            val isRecent = cid in input.recentCardIds || !isDueNow
+            if (!isDueNow && !isLearningDue) continue
             val seed = CardSeed(cid, unit, root, state)
-            if (isRecent) {
+            if (state.isLearning || cid in recentSet) {
                 relearnSeeds.add(seed)
             } else {
                 dailyDueAll.add(seed)
@@ -89,6 +89,7 @@ class SessionPlanner @Inject constructor(
         val baseSeeds = interleaveSeeds(chosenDue, newSeeds)
         val mergedSeeds = insertRelearning(baseSeeds, relearnSeeds)
         val spacedSeeds = spaceSiblingRoots(mergedSeeds)
+        spaceJustGraded(spacedSeeds, input.recentCards.firstOrNull())
         val orderedSeeds = promotePriority(spacedSeeds, input)
         val cards = orderedSeeds.map { materializeCard(it, input) }
         return SessionPlanResult(queue = cards, deferredDueCount = deferredDue)
@@ -194,6 +195,16 @@ class SessionPlanner @Inject constructor(
         return false
     }
 
+    private fun spaceJustGraded(
+        seeds: MutableList<CardSeed>,
+        lastGradedId: CardId?,
+    ) {
+        if (lastGradedId == null || seeds.size < 2) return
+        if (seeds.first().cardId != lastGradedId) return
+        val recent = seeds.removeAt(0)
+        seeds.add(min(seeds.size, MIN_RELEARN_GAP), recent)
+    }
+
     private fun promotePriority(
         seeds: MutableList<CardSeed>,
         input: QueuePlanInput,
@@ -229,7 +240,7 @@ class SessionPlanner @Inject constructor(
         )
         val preview = scheduler.preview(ctx)
         val members = input.membersByRoot[seed.root.id].orEmpty()
-        val phase = seed.state?.phaseOn(input.dayStartMs) ?: CardPhase.NEW
+        val phase = seed.state?.phase() ?: CardPhase.NEW
         return StudyCard(
             id = seed.cardId,
             unit = seed.unit,

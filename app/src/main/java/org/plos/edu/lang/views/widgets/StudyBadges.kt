@@ -20,13 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,38 +38,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.SentenceContrast
-import org.plos.edu.lang.views.model.MainViewModel
-import org.plos.edu.lang.views.model.NoticeSpec
+import org.plos.edu.lang.engine.TextChars
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.views.theme.studyColors
-
-data class SpeechCallbacks(
-    val onNormal: (String) -> Unit,
-    val onSlow: (String) -> Unit,
-)
-
-@Composable
-fun ObserveNoticeSnackbar(
-    notice: NoticeSpec?,
-    hostState: SnackbarHostState,
-    viewModel: MainViewModel,
-) {
-    LaunchedEffect(notice?.id) {
-        if (notice != null) {
-            hostState.currentSnackbarData?.dismiss()
-            val undoKind = notice.undoKind
-            val actionLabel = if (undoKind != null) "撤回" else null
-            val result = hostState.showSnackbar(
-                message = notice.message,
-                actionLabel = actionLabel,
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed && undoKind != null) {
-                viewModel.performNoticeUndo(undoKind)
-            }
-            viewModel.clearNotice(notice.id)
-        }
-    }
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -198,6 +165,26 @@ fun FamiliarityRing(
 }
 
 @Composable
+fun MiniBadgeChip(
+    text: String,
+    bgColor: Color,
+    fgColor: Color,
+) {
+    val pad = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+    Surface(
+        color = bgColor,
+        contentColor = fgColor,
+        shape = MaterialTheme.shapes.extraSmall,
+    ) {
+        Text(
+            text = text,
+            modifier = pad,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+@Composable
 fun PlanStagePill(stage: PlanStage) {
     val scheme = MaterialTheme.colorScheme
     val study = MaterialTheme.studyColors
@@ -213,18 +200,7 @@ fun PlanStagePill(stage: PlanStage) {
         PlanStage.MASTERED -> study.pillText.mastered
         PlanStage.IGNORED -> scheme.outline
     }
-    val pad = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-    Surface(
-        color = containerColor,
-        contentColor = textColor,
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        Text(
-            text = stage.label,
-            modifier = pad,
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
+    MiniBadgeChip(stage.label, containerColor, textColor)
 }
 
 @Composable
@@ -300,7 +276,7 @@ fun CollocationsRow(
 }
 
 private fun extractForeignPrefix(phrase: String): String {
-    val cut = phrase.indexOfFirst { it.code in 0x4E00..0x9FFF }
+    val cut = phrase.indexOfFirst(TextChars::isCjk)
     if (cut < 0) return phrase.trim()
     return phrase.substring(0, cut).trim()
 }
@@ -359,7 +335,7 @@ fun ContrastBox(
     val innerPad = Modifier
         .fillMaxWidth()
         .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
-    val hasCjk = contrast.text.any { it.code in 0x4E00..0x9FFF }
+    val hasCjk = contrast.text.any(TextChars::isCjk)
     Surface(
         color = scheme.surfaceContainerHighest,
         shape = MaterialTheme.shapes.small,

@@ -233,17 +233,8 @@ class RuleLexiconMorphologyEngine(
     private fun toOverview(
         root: RootEntry,
         mastery: MasterySnapshot,
-    ): RootOverview {
-        val members = membersByRoot[root.id].orEmpty()
-        return RootOverview(
-            root = root,
-            members = members,
-            stage = mastery.stageOf(root.id),
-            disposition = mastery.dispositionOf(root.id),
-            stabilityDays = mastery.stabilityOf(root.id),
-            familiarityRatio = mastery.familiarityOf(root.id),
-        )
-    }
+    ): RootOverview =
+        mastery.overviewOf(root, membersByRoot[root.id].orEmpty())
 
     private fun buildFromLexeme(
         surface: String,
@@ -438,7 +429,7 @@ class RuleLexiconMorphologyEngine(
     private fun normalizeToken(raw: String): String {
         val sb = StringBuilder(raw.length)
         for (ch in raw) {
-            if (isCombiningMark(ch)) continue
+            if (TextChars.isCombiningMark(ch)) continue
             val mapped = if (ch == '’') '\'' else ch
             sb.append(mapped)
         }
@@ -458,7 +449,7 @@ class RuleLexiconMorphologyEngine(
                 idx + 1 < end &&
                 Character.isLetterOrDigit(text[idx + 1])
             val validTokenChar = Character.isLetterOrDigit(ch) ||
-                isCombiningMark(ch) ||
+                TextChars.isCombiningMark(ch) ||
                 internalJoin
             if (validTokenChar) {
                 idx++
@@ -477,9 +468,6 @@ class RuleLexiconMorphologyEngine(
         }
         return idx
     }
-
-    private fun isCombiningMark(ch: Char): Boolean =
-        Character.getType(ch) == Character.NON_SPACING_MARK.toInt()
 
     private fun isBaseWordChar(ch: Char): Boolean =
         Character.isLetterOrDigit(ch) || ch == '-'

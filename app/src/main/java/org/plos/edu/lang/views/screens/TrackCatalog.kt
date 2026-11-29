@@ -14,15 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +36,10 @@ import org.plos.edu.lang.engine.TrackId
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.model.TrackModalState
 import org.plos.edu.lang.views.widgets.AppIcon
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
 import org.plos.edu.lang.views.widgets.CompactSearchBar
-import org.plos.edu.lang.views.widgets.ObserveNoticeSnackbar
+import org.plos.edu.lang.views.widgets.NoticeSnackbarHost
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 import org.plos.edu.lang.views.widgets.SymbolIcon
-import org.plos.edu.lang.views.widgets.TopBarTitle
 
 private data class CategoryGroup(
     val category: String,
@@ -92,8 +87,6 @@ fun TrackCatalog(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val workspace = state.workspace ?: return
-    val snackbarHost = remember { SnackbarHostState() }
-    ObserveNoticeSnackbar(state.activeNotice, snackbarHost, viewModel)
     var query by rememberSaveable { mutableStateOf("") }
     val activeCategory = workspace.activeTrack.category
     val langKey = workspace.activeProfile.code.value
@@ -122,9 +115,14 @@ fun TrackCatalog(
         val modal = TrackModalState.Create(allowTextMode = true)
         viewModel.customTracks.open(modal)
     }
+    val topBar: @Composable () -> Unit = {
+        SubScreenTopBar("选择学习词书", onBack) {
+            IconButton(onClick = onCreate) { SymbolIcon(AppIcon.ADD) }
+        }
+    }
     Scaffold(
-        topBar = { CatalogTopBar(onBack, onCreate) },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = topBar,
+        snackbarHost = { NoticeSnackbarHost(state.activeNotice, viewModel) },
     ) { innerPadding ->
         val rootMod = Modifier
             .fillMaxSize()
@@ -148,24 +146,6 @@ fun TrackCatalog(
             )
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CatalogTopBar(
-    onBack: () -> Unit,
-    onCreateTrack: () -> Unit,
-) {
-    TopAppBar(
-        expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle("选择学习词书") },
-        navigationIcon = {
-            IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-        },
-        actions = {
-            IconButton(onClick = onCreateTrack) { SymbolIcon(AppIcon.ADD) }
-        },
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

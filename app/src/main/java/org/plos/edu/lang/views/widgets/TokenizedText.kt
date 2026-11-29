@@ -17,6 +17,7 @@ import org.plos.edu.lang.engine.MasterySnapshot
 import org.plos.edu.lang.engine.MorphologyEngine
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.RootId
+import org.plos.edu.lang.engine.TextChars
 import org.plos.edu.lang.engine.TokenSlice
 
 enum class HighlightPolicy {
@@ -53,7 +54,9 @@ private fun buildTokenAnnotatedString(
     scheme: ColorScheme,
     onTapWord: (String) -> Unit,
 ): AnnotatedString = buildAnnotatedString {
-    val normalizedFocus = stripCombining(spec.focusWord).trim().lowercase()
+    val normalizedFocus = TextChars.stripCombining(spec.focusWord)
+        .trim()
+        .lowercase()
     for (slice in slices) {
         if (slice.lookupWord.isEmpty()) {
             append(slice.rawText)
@@ -73,17 +76,6 @@ private fun buildTokenAnnotatedString(
             }
         }
     }
-}
-
-private fun stripCombining(raw: String): String {
-    if (raw.isEmpty()) return ""
-    val sb = StringBuilder(raw.length)
-    for (ch in raw) {
-        if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
-            sb.append(ch)
-        }
-    }
-    return sb.toString()
 }
 
 private fun matchesFocalWord(

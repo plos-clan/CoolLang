@@ -186,34 +186,29 @@ class DataStoreManager @Inject constructor(
     private fun encodeOrderMap(map: Map<String, NewWordOrder>): String =
         map.entries.joinToString(",") { (k, v) -> "$k=${v.tag}" }
 
-    private fun decodeOrderMap(raw: String): Map<String, NewWordOrder> {
-        if (raw.isBlank()) return emptyMap()
-        val result = LinkedHashMap<String, NewWordOrder>()
-        for (pair in raw.split(",")) {
-            val eq = pair.indexOf('=')
-            if (eq <= 0 || eq >= pair.lastIndex) continue
-            val k = pair.substring(0, eq).trim()
-            val v = pair.substring(eq + 1).trim()
-            if (k.isNotEmpty() && v.isNotEmpty()) {
-                result[k] = NewWordOrder.fromTag(v)
-            }
-        }
-        return result
-    }
+    private fun decodeOrderMap(raw: String): Map<String, NewWordOrder> =
+        decodeKeyValues(raw) { k, v -> k to NewWordOrder.fromTag(v) }
 
     private fun encodeTrackMap(map: Map<LangCode, TrackId>): String =
         map.entries.joinToString(",") { (k, v) -> "${k.value}=${v.value}" }
 
-    private fun decodeTrackMap(raw: String): Map<LangCode, TrackId> {
+    private fun decodeTrackMap(raw: String): Map<LangCode, TrackId> =
+        decodeKeyValues(raw) { k, v -> LangCode(k) to TrackId(v) }
+
+    private inline fun <K, V> decodeKeyValues(
+        raw: String,
+        transform: (String, String) -> Pair<K, V>,
+    ): Map<K, V> {
         if (raw.isBlank()) return emptyMap()
-        val result = LinkedHashMap<LangCode, TrackId>()
+        val result = LinkedHashMap<K, V>()
         for (pair in raw.split(",")) {
             val eq = pair.indexOf('=')
             if (eq <= 0 || eq >= pair.lastIndex) continue
             val k = pair.substring(0, eq).trim()
             val v = pair.substring(eq + 1).trim()
             if (k.isNotEmpty() && v.isNotEmpty()) {
-                result[LangCode(k)] = TrackId(v)
+                val (key, value) = transform(k, v)
+                result[key] = value
             }
         }
         return result

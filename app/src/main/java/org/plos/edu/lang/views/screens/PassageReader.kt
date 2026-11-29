@@ -23,17 +23,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,20 +52,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.plos.edu.lang.engine.GrammarRule
 import org.plos.edu.lang.engine.PassageLine
 import org.plos.edu.lang.engine.ReadingBookmark
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.repository.LanguageWorkspace
 import org.plos.edu.lang.views.model.ActiveSheet
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.widgets.AppIcon
 import org.plos.edu.lang.views.widgets.AudioPlayButton
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
 import org.plos.edu.lang.views.widgets.ContrastBox
 import org.plos.edu.lang.views.widgets.HighlightPolicy
-import org.plos.edu.lang.views.widgets.ObserveNoticeSnackbar
-import org.plos.edu.lang.views.widgets.SpeechCallbacks
+import org.plos.edu.lang.views.widgets.NoticeSnackbarHost
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 import org.plos.edu.lang.views.widgets.SymbolIcon
 import org.plos.edu.lang.views.widgets.TokenTextSpec
 import org.plos.edu.lang.views.widgets.TokenizedText
-import org.plos.edu.lang.views.widgets.TopBarTitle
 
 private enum class LineEmphasis {
     NONE,
@@ -117,8 +112,6 @@ fun PassageReader(
         }
         return
     }
-    val snackbarHost = remember { SnackbarHostState() }
-    ObserveNoticeSnackbar(state.activeNotice, snackbarHost, viewModel)
     val maxIdx = (passage.lines.size - 1).coerceAtLeast(0)
     val hasJump = targetLineIndex >= 0
     val initialIdx =
@@ -164,12 +157,7 @@ fun PassageReader(
             it.sourceTranslation.isNotEmpty() || it.contrast != null
         }
     }
-    val speech = remember(viewModel) {
-        SpeechCallbacks(
-            onNormal = viewModel.speech::speakNormal,
-            onSlow = viewModel.speech::speakSlow,
-        )
-    }
+    val speech = viewModel.speech.callbacks
     var showTranslation by rememberSaveable { mutableStateOf(true) }
     val controlSpec = ReaderControlSpec(
         isContinuous = activePlayback != null,
@@ -186,9 +174,14 @@ fun PassageReader(
     }
     val onToggleTranslation = { showTranslation = !showTranslation }
     val onExtract = { viewModel.customTracks.openForPassage(passage) }
+    val topBar: @Composable () -> Unit = {
+        SubScreenTopBar(passage.title, handleBack) {
+            IconButton(onClick = onExtract) { SymbolIcon(AppIcon.BOOKMARK) }
+        }
+    }
     Scaffold(
-        topBar = { ReaderTopBar(passage.title, handleBack, onExtract) },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = topBar,
+        snackbarHost = { NoticeSnackbarHost(state.activeNotice, viewModel) },
         bottomBar = {
             ReaderFloatingDock(
                 spec = controlSpec,
@@ -219,27 +212,6 @@ fun PassageReader(
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReaderTopBar(
-    title: String,
-    onBack: () -> Unit,
-    onExtractWords: () -> Unit,
-) {
-    TopAppBar(
-        expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle(title) },
-        navigationIcon = {
-            IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-        },
-        actions = {
-            IconButton(onClick = onExtractWords) {
-                SymbolIcon(AppIcon.BOOKMARK)
-            }
-        },
-    )
 }
 
 @Composable

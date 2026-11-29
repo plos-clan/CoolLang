@@ -17,7 +17,6 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +28,7 @@ import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.RootEntry
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.WordDisposition
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.repository.LanguageWorkspace
 import org.plos.edu.lang.views.model.InspectorScope
 import org.plos.edu.lang.views.model.MainViewModel
@@ -43,12 +43,7 @@ fun WordSheet(
 ) {
     val resolution = inspector.resolution
     val scope = inspector.scope
-    val speech = remember(viewModel) {
-        SpeechCallbacks(
-            onNormal = viewModel.speech::speakNormal,
-            onSlow = viewModel.speech::speakSlow,
-        )
-    }
+    val speech = viewModel.speech.callbacks
     val bodyMod = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())

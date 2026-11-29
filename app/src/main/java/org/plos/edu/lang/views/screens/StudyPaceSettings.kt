@@ -20,16 +20,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -56,11 +53,8 @@ import org.plos.edu.lang.engine.PreferenceMutation
 import org.plos.edu.lang.engine.RetentionTarget
 import org.plos.edu.lang.engine.StudyPacePlan
 import org.plos.edu.lang.views.model.MainViewModel
-import org.plos.edu.lang.views.widgets.AppIcon
-import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
 import org.plos.edu.lang.views.widgets.CompactFilterPill
-import org.plos.edu.lang.views.widgets.SymbolIcon
-import org.plos.edu.lang.views.widgets.TopBarTitle
+import org.plos.edu.lang.views.widgets.SubScreenTopBar
 
 private enum class PaceEditOrigin { NONE, NEW_EDITED, TOTAL_EDITED }
 
@@ -207,7 +201,6 @@ private class PaceDraftState(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyPaceSettings(
     viewModel: MainViewModel,
@@ -220,16 +213,7 @@ fun StudyPaceSettings(
             viewModel.applyPreference(PreferenceMutation.StudyPace(plan))
         }
     }
-    val topBar: @Composable () -> Unit = {
-        TopAppBar(
-            expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-            title = { TopBarTitle("学习设置") },
-            navigationIcon = {
-                IconButton(onClick = onBack) { SymbolIcon(AppIcon.BACK) }
-            },
-        )
-    }
-    Scaffold(topBar = topBar) { innerPadding ->
+    Scaffold(topBar = { SubScreenTopBar("学习设置", onBack) }) { innerPadding ->
         val scrollMod = Modifier
             .fillMaxSize()
             .padding(innerPadding)

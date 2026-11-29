@@ -99,18 +99,11 @@ class StudyRepository @Inject constructor(
                 grade = grade,
             )
             val next = assembler.computeNextReview(stepSpec, nowMs).nextState
-            val nextEntity = CardStateEntity(
-                cardId = cardId.value,
-                langCode = parsed.langCode,
-                unitId = parsed.unitId,
+            val nextEntity = CardStateEntity.fromDomain(
+                cardId = cardId,
+                parsed = parsed,
                 rootId = rootIdStr,
-                longStability = next.longStability.value,
-                shortStability = next.shortStability.value,
-                difficulty = next.difficulty.value,
-                dueEpochMs = next.dueEpochMs,
-                lastReviewEpochMs = next.lastReviewEpochMs,
-                reps = next.reps,
-                lapses = next.lapses,
+                state = next,
             )
             val logEntity = ReviewLogEntity(
                 cardId = cardId.value,

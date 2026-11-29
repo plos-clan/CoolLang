@@ -161,6 +161,7 @@ data class CardStateDto(
     val lastReviewEpochMs: Long,
     val reps: Int,
     val lapses: Int,
+    val remainingSteps: Int = 0,
 )
 
 @Serializable

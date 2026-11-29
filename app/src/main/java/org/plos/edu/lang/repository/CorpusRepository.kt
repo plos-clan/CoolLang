@@ -14,12 +14,10 @@ import org.plos.edu.lang.engine.CustomPassageDraft
 import org.plos.edu.lang.engine.CustomTrackDraft
 import org.plos.edu.lang.engine.ExtractCommitSpec
 import org.plos.edu.lang.engine.LangCode
-import org.plos.edu.lang.engine.NewWordOrder
 import org.plos.edu.lang.engine.PassageId
 import org.plos.edu.lang.engine.ReadingBookmark
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.SentenceSegmenter
-import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.engine.TrackId
 import org.plos.edu.lang.engine.TrackMembershipOp
 import org.plos.edu.lang.engine.TrackWordsMutation
@@ -67,17 +65,7 @@ class CorpusRepository @Inject constructor(
             sortOrder = sortOrder,
         )
         val lineEntities = segmented.mapIndexed { idx, item ->
-            PassageLineEntity(
-                langCode = code,
-                passageId = passageId.value,
-                lineIndex = idx,
-                speaker = item.speaker,
-                text = item.text,
-                sourceTranslation = "",
-                contrastLabel = "",
-                contrastText = "",
-                grammarIdsCsv = "",
-            )
+            PassageLineEntity.custom(code, passageId.value, idx, item)
         }
         database.withTransaction {
             if (existing != null) {
@@ -152,20 +140,14 @@ class CorpusRepository @Inject constructor(
         val code = draft.langCode.value
         val stamp = System.currentTimeMillis()
         val trackId = TrackId("$code:utrack_$stamp")
-        val cleanTitle = draft.title.trim().ifEmpty { "自建词书" }
         val uniqueIds = draft.initialRootIds.map { it.value }.distinct()
         val nextOrder = dao.maxCustomTrackOrder(code) + 1
-        val entity = TrackEntity(
+        val entity = TrackEntity.custom(
             langCode = code,
             id = trackId.value,
-            category = StudyTrack.CUSTOM_CATEGORY,
-            title = cleanTitle,
-            summary = "自建词书",
-            defaultOrder = NewWordOrder.BOOK_ORDER.tag,
+            title = draft.title,
             rootIdsCsv = CsvCodec.encode(uniqueIds),
-            isCustom = true,
-            sortOrder = nextOrder,
-        )
+        ).copy(sortOrder = nextOrder)
         dao.upsertTracks(listOf(entity))
         trackId
     }

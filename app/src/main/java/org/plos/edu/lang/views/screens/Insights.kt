@@ -1,6 +1,5 @@
 package org.plos.edu.lang.views.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,14 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.max
@@ -42,18 +34,6 @@ import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.theme.studyColors
 import org.plos.edu.lang.views.widgets.TrackProgressBar
-
-private data class BarDatum(
-    val label: String,
-    val count: Int,
-    val color: Color,
-)
-
-private data class BarChartSpec(
-    val bars: List<BarDatum>,
-    val axisColor: Color,
-    val textStyle: TextStyle,
-)
 
 @Composable
 fun Insights(viewModel: MainViewModel) {
@@ -227,29 +207,14 @@ private fun StabilityLadderCard(buckets: List<StabilityBucket>) {
     val scheme = MaterialTheme.colorScheme
     val study = MaterialTheme.studyColors
     val activeTotal = buckets.sumOf { it.wordCount }
-    val bars = buckets.mapIndexed { idx, bucket ->
-        BarDatum(
-            label = bucket.rangeLabel,
-            count = bucket.wordCount,
-            color = study.stabilityBucketColor(idx),
-        )
+    val columns = buckets.mapIndexed { idx, bucket ->
+        val slice = BarSlice(bucket.wordCount, study.stabilityBucketColor(idx))
+        BarColumnSpec(bucket.rangeLabel, true, listOf(slice))
     }
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         color = scheme.onSurfaceVariant,
     )
-    ChartPanelCard(
-        title = "记忆牢固度",
-        subtitle = "在学 $activeTotal 词",
-        spec = BarChartSpec(bars, scheme.outlineVariant, labelStyle),
-    )
-}
-
-@Composable
-private fun ChartPanelCard(
-    title: String,
-    subtitle: String,
-    spec: BarChartSpec,
-) {
+    val chartSpec = MetricChartSpec(columns, scheme.outlineVariant, labelStyle)
     val innerMod = Modifier
         .fillMaxWidth()
         .padding(16.dp)
@@ -264,86 +229,17 @@ private fun ChartPanelCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = title,
+                    text = "记忆牢固度",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = subtitle,
+                    text = "在学 $activeTotal 词",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
             }
-            VerticalBarChart(spec)
-        }
-    }
-}
-
-@Composable
-private fun VerticalBarChart(spec: BarChartSpec) {
-    val measurer = rememberTextMeasurer()
-    val canvasMod = Modifier
-        .fillMaxWidth()
-        .height(148.dp)
-    Canvas(modifier = canvasMod) {
-        val count = spec.bars.size
-        if (count == 0) return@Canvas
-        val topReserve = 20.dp.toPx()
-        val bottomReserve = 24.dp.toPx()
-        val baselineY = size.height - bottomReserve
-        val maxBarArea = max(1f, baselineY - topReserve)
-        val peak = max(1, spec.bars.maxOf { it.count })
-        drawLine(
-            color = spec.axisColor.copy(alpha = 0.55f),
-            start = Offset(0f, baselineY),
-            end = Offset(size.width, baselineY),
-            strokeWidth = 1.dp.toPx(),
-        )
-        val slotWidth = size.width / count
-        val barWidth = (slotWidth * 0.58f).coerceAtMost(28.dp.toPx())
-        val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        val stubHeight = 2.dp.toPx()
-        for ((idx, item) in spec.bars.withIndex()) {
-            val slotLeft = idx * slotWidth
-            val centerX = slotLeft + slotWidth / 2f
-            val rawH = (item.count.toFloat() / peak) * maxBarArea
-            val barH = if (item.count > 0) {
-                max(6.dp.toPx(), rawH)
-            } else {
-                stubHeight
-            }
-            val barColor = if (item.count == 0) {
-                spec.axisColor.copy(alpha = 0.35f)
-            } else {
-                item.color
-            }
-            val barLeft = centerX - barWidth / 2f
-            val barTop = baselineY - barH
-            drawRoundRect(
-                color = barColor,
-                topLeft = Offset(barLeft, barTop),
-                size = Size(barWidth, barH),
-                cornerRadius = corner,
-            )
-            if (item.count > 0) {
-                val valLayout = measurer.measure(
-                    text = item.count.toString(),
-                    style = spec.textStyle,
-                )
-                val valX = (centerX - valLayout.size.width / 2f)
-                    .coerceIn(0f, max(0f, size.width - valLayout.size.width))
-                val gapPx = 2.dp.toPx()
-                val valY = max(0f, barTop - valLayout.size.height - gapPx)
-                drawText(valLayout, topLeft = Offset(valX, valY))
-            }
-            val lblLayout = measurer.measure(
-                text = item.label,
-                style = spec.textStyle,
-            )
-            val lblX = (centerX - lblLayout.size.width / 2f)
-                .coerceIn(0f, max(0f, size.width - lblLayout.size.width))
-            val lblY = baselineY + 5.dp.toPx()
-            drawText(lblLayout, topLeft = Offset(lblX, lblY))
+            MetricBarChart(chartSpec)
         }
     }
 }

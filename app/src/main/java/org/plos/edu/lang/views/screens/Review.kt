@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.plos.edu.lang.engine.ExampleItem
 import org.plos.edu.lang.engine.ReviewGrade
-import org.plos.edu.lang.engine.RootOverview
 import org.plos.edu.lang.engine.StudyCard
 import org.plos.edu.lang.engine.UndoPreview
+import org.plos.edu.lang.modules.SpeechCallbacks
 import org.plos.edu.lang.modules.SpeechStatus
 import org.plos.edu.lang.repository.LanguageWorkspace
 import org.plos.edu.lang.views.model.MainViewModel
@@ -41,7 +41,6 @@ import org.plos.edu.lang.views.widgets.AudioPlayButton
 import org.plos.edu.lang.views.widgets.CollocationsRow
 import org.plos.edu.lang.views.widgets.ContrastBox
 import org.plos.edu.lang.views.widgets.HighlightPolicy
-import org.plos.edu.lang.views.widgets.SpeechCallbacks
 import org.plos.edu.lang.views.widgets.SpokenVariantsRow
 import org.plos.edu.lang.views.widgets.TokenTextSpec
 import org.plos.edu.lang.views.widgets.TokenizedText
@@ -72,12 +71,7 @@ fun Review(
     LaunchedEffect(currentCard?.id) {
         scrollState.scrollTo(0)
     }
-    val speech = remember(viewModel) {
-        SpeechCallbacks(
-            onNormal = viewModel.speech::speakNormal,
-            onSlow = viewModel.speech::speakSlow,
-        )
-    }
+    val speech = viewModel.speech.callbacks
     val undoPreview = workspace.undoPreview
     val canSwipeUndo = undoPreview != null &&
         (currentCard == null || !state.cardRevealed)
@@ -413,14 +407,7 @@ private fun RevealedSection(
         val showRootChip = card.familyMembers.isNotEmpty() ||
             !unit.headword.equals(root.lemma, ignoreCase = true)
         if (showRootChip) {
-            val overview = RootOverview(
-                root = root,
-                members = card.familyMembers,
-                stage = mastery.stageOf(root.id),
-                disposition = mastery.dispositionOf(root.id),
-                stabilityDays = mastery.stabilityOf(root.id),
-                familiarityRatio = mastery.familiarityOf(root.id),
-            )
+            val overview = mastery.overviewOf(root, card.familyMembers)
             val rootTitle = if (card.familyMembers.isNotEmpty()) {
                 "词族 · ${root.lemma} (${card.familyMembers.size})"
             } else {

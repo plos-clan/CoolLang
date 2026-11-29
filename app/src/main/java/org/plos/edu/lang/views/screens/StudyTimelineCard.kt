@@ -46,26 +46,30 @@ import org.plos.edu.lang.engine.ReviewGrade
 import org.plos.edu.lang.engine.TimelineMode
 import org.plos.edu.lang.views.theme.studyColors
 
+internal data class BarSlice(
+    val count: Int,
+    val color: Color,
+)
+
+internal data class BarColumnSpec(
+    val dayLabel: String,
+    val showAxisLabel: Boolean,
+    val slices: List<BarSlice>,
+) {
+    val totalCount: Int
+        get() = slices.sumOf { it.count }
+}
+
+internal data class MetricChartSpec(
+    val columns: List<BarColumnSpec>,
+    val axisColor: Color,
+    val textStyle: TextStyle,
+)
+
 private data class LegendItem(
     val label: String,
     val color: Color,
     val hint: String = "",
-)
-
-private data class StackedColumn(
-    val dayLabel: String,
-    val showAxisLabel: Boolean,
-    val segments: IntArray,
-) {
-    val totalCount: Int
-        get() = segments.sum()
-}
-
-private data class StackedChartSpec(
-    val columns: List<StackedColumn>,
-    val segmentColors: List<Color>,
-    val axisColor: Color,
-    val textStyle: TextStyle,
 )
 
 private data class BarFrameGeometry(
@@ -116,10 +120,11 @@ fun StudyTimelineCard(
             LegendItem("忘记", study.gradeColor(ReviewGrade.AGAIN)),
         )
     }
+    val colors = legend.map { it.color }
     val columns = if (isForecast) {
-        buildForecastColumns(forecastBars)
+        buildForecastColumns(forecastBars, colors)
     } else {
-        buildHistoryColumns(historyBars)
+        buildHistoryColumns(historyBars, colors)
     }
     val summary = if (isForecast) {
         val sum = forecastBars.sumOf { it.totalCount }.toDouble()
@@ -133,9 +138,8 @@ fun StudyTimelineCard(
         val sum = historyBars.sumOf { it.totalCount }
         "共 $sum 词"
     }
-    val chartSpec = StackedChartSpec(
+    val chartSpec = MetricChartSpec(
         columns = columns,
-        segmentColors = legend.map { it.color },
         axisColor = scheme.outlineVariant,
         textStyle = labelStyle,
     )
@@ -153,25 +157,35 @@ fun StudyTimelineCard(
                 onSelectMode = { modeName = it.name },
             )
             TimelineLegendRow(legend, summary)
-            StackedVerticalBarChart(chartSpec)
+            MetricBarChart(chartSpec)
         }
     }
 }
 
 private fun buildForecastColumns(
     bars: List<ForecastDayBar>,
-): List<StackedColumn> = bars.mapIndexed { idx, bar ->
+    colors: List<Color>,
+): List<BarColumnSpec> = bars.mapIndexed { idx, bar ->
     val showAxis = idx == 0 || idx == 1 || (idx >= 3 && idx % 2 == 1)
-    val segs = intArrayOf(bar.matureCount, bar.youngCount, bar.newCount)
-    StackedColumn(bar.dayLabel, showAxis, segs)
+    val slices = listOf(
+        BarSlice(bar.matureCount, colors[0]),
+        BarSlice(bar.youngCount, colors[1]),
+        BarSlice(bar.newCount, colors[2]),
+    )
+    BarColumnSpec(bar.dayLabel, showAxis, slices)
 }
 
 private fun buildHistoryColumns(
     bars: List<HistoryDayBar>,
-): List<StackedColumn> = bars.mapIndexed { idx, bar ->
+    colors: List<Color>,
+): List<BarColumnSpec> = bars.mapIndexed { idx, bar ->
     val showAxis = (idx <= 9 && idx % 2 == 1) || idx >= 11
-    val segs = intArrayOf(bar.goodCount, bar.hardCount, bar.againCount)
-    StackedColumn(bar.dayLabel, showAxis, segs)
+    val slices = listOf(
+        BarSlice(bar.goodCount, colors[0]),
+        BarSlice(bar.hardCount, colors[1]),
+        BarSlice(bar.againCount, colors[2]),
+    )
+    BarColumnSpec(bar.dayLabel, showAxis, slices)
 }
 
 @Composable
@@ -298,7 +312,7 @@ private fun LegendDotLabel(
 }
 
 @Composable
-private fun StackedVerticalBarChart(spec: StackedChartSpec) {
+internal fun MetricBarChart(spec: MetricChartSpec) {
     val measurer = rememberTextMeasurer()
     val canvasMod = Modifier
         .fillMaxWidth()
@@ -346,12 +360,7 @@ private fun StackedVerticalBarChart(spec: StackedChartSpec) {
                 )
                 clipShapePath.reset()
                 clipShapePath.addRoundRect(frame.toRoundRect(corner))
-                drawStackedSegments(
-                    clipTarget = clipShapePath,
-                    frame = frame,
-                    segments = col.segments,
-                    colors = spec.segmentColors,
-                )
+                drawStackedSlices(clipShapePath, frame, col.slices)
                 val valLayout = measurer.measure("$total", spec.textStyle)
                 val valX = (centerX - valLayout.size.width / 2f)
                     .coerceIn(0f, max(0f, size.width - valLayout.size.width))
@@ -369,27 +378,25 @@ private fun StackedVerticalBarChart(spec: StackedChartSpec) {
     }
 }
 
-private fun DrawScope.drawStackedSegments(
+private fun DrawScope.drawStackedSlices(
     clipTarget: Path,
     frame: BarFrameGeometry,
-    segments: IntArray,
-    colors: List<Color>,
+    slices: List<BarSlice>,
 ) {
-    val total = segments.sum().coerceAtLeast(1)
-    val lastNonZero = segments.indexOfLast { it > 0 }
+    val total = slices.sumOf { it.count }.coerceAtLeast(1)
+    val lastNonZero = slices.indexOfLast { it.count > 0 }
     clipPath(clipTarget) {
         var cursorBottom = frame.bottom
-        for ((sIdx, segVal) in segments.withIndex()) {
-            if (segVal <= 0) continue
+        for ((sIdx, slice) in slices.withIndex()) {
+            if (slice.count <= 0) continue
             val segTop = if (sIdx == lastNonZero) {
                 frame.top
             } else {
-                (cursorBottom - frame.height * (segVal.toFloat() / total))
+                (cursorBottom - frame.height * (slice.count.toFloat() / total))
                     .coerceAtLeast(frame.top)
             }
-            val segColor = colors.getOrElse(sIdx) { Color.Gray }
             drawRect(
-                color = segColor,
+                color = slice.color,
                 topLeft = Offset(frame.left, segTop),
                 size = Size(frame.width, cursorBottom - segTop),
             )

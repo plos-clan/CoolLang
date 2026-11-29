@@ -39,16 +39,8 @@ class TrackModalActions(
 
     fun onTapBookmark(rootId: RootId) {
         val ws = uiState.value.workspace ?: return
-        val custom = ws.customTracks
-        if (custom.isEmpty()) {
-            open(TrackModalState.Create(listOf(rootId)))
-            return
-        }
-        if (custom.size >= 2) {
-            open(TrackModalState.PickBooks(setOf(rootId)))
-            return
-        }
-        val book = custom.first()
+        val book = resolveSingleCustomBook(ws.customTracks, setOf(rootId))
+            ?: return
         val removing = rootId in book.rootIds
         val op = if (removing) {
             TrackMembershipOp.REMOVE
@@ -78,16 +70,7 @@ class TrackModalActions(
         val ws = uiState.value.workspace ?: return
         val selected = uiState.value.lexiconBatch.selectedIds
         if (selected.isEmpty()) return
-        val custom = ws.customTracks
-        if (custom.isEmpty()) {
-            open(TrackModalState.Create(selected.toList()))
-            return
-        }
-        if (custom.size >= 2) {
-            open(TrackModalState.PickBooks(selected))
-            return
-        }
-        val book = custom.first()
+        val book = resolveSingleCustomBook(ws.customTracks, selected) ?: return
         val mut = TrackWordsMutation(
             langCode = ws.activeProfile.code,
             trackId = book.id,
@@ -103,6 +86,21 @@ class TrackModalActions(
             }
             finishModal(msg, closeInspector = false)
         }
+    }
+
+    private fun resolveSingleCustomBook(
+        customTracks: List<StudyTrack>,
+        targets: Set<RootId>,
+    ): StudyTrack? = when {
+        customTracks.isEmpty() -> {
+            open(TrackModalState.Create(targets.toList()))
+            null
+        }
+        customTracks.size >= 2 -> {
+            open(TrackModalState.PickBooks(targets))
+            null
+        }
+        else -> customTracks.first()
     }
 
     fun removeFromActiveTrack(rootIds: Set<RootId>) {

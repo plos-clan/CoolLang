@@ -12,13 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,7 +27,7 @@ import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.model.PassageEditorState
 import org.plos.edu.lang.views.widgets.AppIcon
 import org.plos.edu.lang.views.widgets.COMPACT_TOP_BAR_HEIGHT
-import org.plos.edu.lang.views.widgets.ObserveNoticeSnackbar
+import org.plos.edu.lang.views.widgets.NoticeSnackbarHost
 import org.plos.edu.lang.views.widgets.SymbolIcon
 import org.plos.edu.lang.views.widgets.TopBarTitle
 
@@ -43,13 +40,11 @@ fun HomeScaffold(
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val workspace = uiState.workspace
-    val snackbarHost = remember { SnackbarHostState() }
-    ObserveNoticeSnackbar(uiState.activeNotice, snackbarHost, viewModel)
     val remainingCards = workspace?.sessionQueue?.size ?: 0
     Scaffold(
         topBar = { HomeTopBar(activeTab, uiState, onNavigate, viewModel) },
         bottomBar = { HomeBottomBar(activeTab, remainingCards, onSelectTab) },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        snackbarHost = { NoticeSnackbarHost(uiState.activeNotice, viewModel) },
     ) { innerPadding ->
         val bodyMod = Modifier
             .fillMaxSize()
@@ -170,35 +165,33 @@ private fun HomeTopBarActions(
             }
         }
         HomeTab.IMMERSE -> {
-            val searchIcon = if (uiState.passageFilter.searchOpen) {
-                AppIcon.CLOSE
-            } else {
-                AppIcon.SEARCH
-            }
-            val toggleSearch = {
+            SearchToggleAction(uiState.passageFilter.searchOpen) {
                 viewModel.modifyPassageFilter { it.toggledSearch() }
             }
-            val openCreate = {
-                val st = PassageEditorState()
-                viewModel.showSheet(ActiveSheet.PassageEditor(st))
+            IconButton(
+                onClick = {
+                    val st = PassageEditorState()
+                    viewModel.showSheet(ActiveSheet.PassageEditor(st))
+                },
+            ) {
+                SymbolIcon(AppIcon.ADD)
             }
-            IconButton(onClick = toggleSearch) { SymbolIcon(searchIcon) }
-            IconButton(onClick = openCreate) { SymbolIcon(AppIcon.ADD) }
         }
         HomeTab.LEXICON -> {
-            val searchIcon = if (uiState.lexiconFilter.searchOpen) {
-                AppIcon.CLOSE
-            } else {
-                AppIcon.SEARCH
-            }
-            val toggleSearch = {
+            SearchToggleAction(uiState.lexiconFilter.searchOpen) {
                 viewModel.modifyLexiconFilter { it.toggledSearch() }
             }
-            IconButton(onClick = toggleSearch) { SymbolIcon(searchIcon) }
         }
         HomeTab.INSIGHTS -> Unit
     }
     IconButton(onClick = { onNavigate(AppRoute.Settings) }) {
         SymbolIcon(AppIcon.TUNE)
+    }
+}
+
+@Composable
+private fun SearchToggleAction(open: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        SymbolIcon(if (open) AppIcon.CLOSE else AppIcon.SEARCH)
     }
 }

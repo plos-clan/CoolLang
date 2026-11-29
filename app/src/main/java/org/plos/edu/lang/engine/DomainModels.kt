@@ -11,12 +11,15 @@ data class MemoryState(
     val lastReviewEpochMs: Long,
     val reps: Int,
     val lapses: Int,
+    val remainingSteps: Int = 0,
 ) {
-    fun phaseOn(dayStartMs: Long): CardPhase {
-        if (reps <= 0) return CardPhase.NEW
-        val intraday = lastReviewEpochMs >= dayStartMs ||
-            longStability.value < 1.0
-        return if (intraday) CardPhase.LEARNING else CardPhase.REVIEW
+    val isLearning: Boolean
+        get() = remainingSteps > 0
+
+    fun phase(): CardPhase = when {
+        reps <= 0 -> CardPhase.NEW
+        isLearning -> CardPhase.LEARNING
+        else -> CardPhase.REVIEW
     }
 }
 
@@ -154,7 +157,19 @@ data class RootOverview(
     val disposition: WordDisposition,
     val stabilityDays: Double,
     val familiarityRatio: Float,
-)
+) {
+    fun toResolution(): WordResolution = WordResolution(
+        surface = root.lemma,
+        root = root,
+        matchedLexeme = null,
+        breakdown = root.lemma,
+        appliedRule = null,
+        familyMembers = members,
+        stage = stage,
+        disposition = disposition,
+        familiarityRatio = familiarityRatio,
+    )
+}
 
 data class MasterySnapshot(
     val stages: Map<RootId, PlanStage>,
@@ -171,6 +186,18 @@ data class MasterySnapshot(
 
     fun dispositionOf(rootId: RootId): WordDisposition =
         dispositions[rootId] ?: WordDisposition.AUTO
+
+    fun overviewOf(
+        root: RootEntry,
+        members: List<LexemeEntry>,
+    ): RootOverview = RootOverview(
+        root = root,
+        members = members,
+        stage = stageOf(root.id),
+        disposition = dispositionOf(root.id),
+        stabilityDays = stabilityOf(root.id),
+        familiarityRatio = familiarityOf(root.id),
+    )
 }
 
 data class LexiconSearchResult(
