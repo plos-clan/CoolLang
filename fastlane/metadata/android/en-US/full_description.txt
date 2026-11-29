@@ -1,0 +1,10 @@
+<p>CoolLang is an ad-free, account-free local multilingual learning client. It requests no internet or storage permissions and keeps all study data on your device.</p>
+
+<ul>
+<li>Built-in offline wordbooks and graded passages, with support for importing external language packs</li>
+<li>Schedules reviews with the FSRS v7 algorithm, and lets you mark familiar words as known to skip them</li>
+<li>Links roots and related word families on each flashcard with phonetics, common collocations, and bilingual examples</li>
+<li>Recognizes inflected word forms while reading, highlights unfamiliar words, and shows definitions and grammar notes on tap with sentence or continuous audio playback</li>
+<li>Create custom wordbooks and extract new words directly from passages or pasted text</li>
+<li>Includes study progress statistics, system TTS engine selection, local progress backup and restore, and dark mode</li>
+</ul>

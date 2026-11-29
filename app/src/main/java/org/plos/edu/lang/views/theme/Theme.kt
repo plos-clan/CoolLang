@@ -46,7 +46,6 @@ data class GradeTextStops(
     val again: Color,
     val hard: Color,
     val good: Color,
-    val easy: Color,
 )
 
 @Immutable
@@ -70,15 +69,13 @@ data class StudyColors(
     fun gradeColor(grade: ReviewGrade): Color = when (grade) {
         ReviewGrade.AGAIN -> warm.red
         ReviewGrade.HARD -> warm.paleOrange
-        ReviewGrade.GOOD -> green.pale
-        ReviewGrade.EASY -> green.mastered
+        ReviewGrade.GOOD -> green.bright
     }
 
     fun gradeTextColor(grade: ReviewGrade): Color = when (grade) {
         ReviewGrade.AGAIN -> gradeText.again
         ReviewGrade.HARD -> gradeText.hard
         ReviewGrade.GOOD -> gradeText.good
-        ReviewGrade.EASY -> gradeText.easy
     }
 
     fun stabilityBucketColor(index: Int): Color = when (index) {
@@ -110,7 +107,6 @@ private val LightStudyPalette = StudyColors(
         again = Color(0xFF903831),
         hard = Color(0xFF794B00),
         good = Color(0xFF305F2D),
-        easy = Color(0xFF126135),
     ),
 )
 
@@ -134,7 +130,6 @@ private val DarkStudyPalette = StudyColors(
         again = Color(0xFFFFB4AB),
         hard = Color(0xFFFFB960),
         good = Color(0xFF9FD496),
-        easy = Color(0xFF76DB95),
     ),
 )
 

@@ -14,8 +14,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import org.plos.edu.lang.engine.MasterySnapshot
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.MorphologyEngine
+import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.TokenSlice
 
@@ -113,12 +113,14 @@ private fun styleForToken(
             SpanStyle(color = scheme.onSurface)
         }
     }
-    HighlightPolicy.RECENTLY_LEARNED -> when (slice.stage) {
-        MasteryStage.LEARNING -> SpanStyle(
-            color = scheme.primary,
-            fontWeight = FontWeight.Medium,
-        )
-        MasteryStage.UNSEEN -> SpanStyle(color = scheme.onSurface)
-        MasteryStage.MASTERED -> SpanStyle(color = scheme.onSurface)
+    HighlightPolicy.RECENTLY_LEARNED -> {
+        if (slice.stage == PlanStage.LEARNING) {
+            SpanStyle(
+                color = scheme.primary,
+                fontWeight = FontWeight.Medium,
+            )
+        } else {
+            SpanStyle(color = scheme.onSurface)
+        }
     }
 }

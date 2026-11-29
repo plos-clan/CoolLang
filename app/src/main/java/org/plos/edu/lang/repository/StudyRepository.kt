@@ -24,7 +24,6 @@ import org.plos.edu.lang.database.WordDispositionEntity
 import org.plos.edu.lang.engine.CardId
 import org.plos.edu.lang.engine.LangCode
 import org.plos.edu.lang.engine.LearnerPreferences
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.ParsedCardKey
 import org.plos.edu.lang.engine.PreferenceMutation
 import org.plos.edu.lang.engine.ReadingBookmark
@@ -242,9 +241,7 @@ class StudyRepository @Inject constructor(
         for (chunk in rawIds.chunked(SQLITE_CHUNK_SIZE)) {
             priorDisps.addAll(dao.findWordDispositions(lang, chunk))
             if (disposition == WordDisposition.AUTO) {
-                val graduated = dao.findCardStatesByRoots(lang, chunk)
-                    .filter { it.longStability >= MasteryStage.MASTERED_DAYS }
-                clearedStates.addAll(graduated)
+                clearedStates.addAll(dao.findCardStatesByRoots(lang, chunk))
             }
         }
         return DispositionBackup(

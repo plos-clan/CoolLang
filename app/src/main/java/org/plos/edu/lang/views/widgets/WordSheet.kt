@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.plos.edu.lang.engine.ExampleItem
 import org.plos.edu.lang.engine.LexemeEntry
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.RootEntry
 import org.plos.edu.lang.engine.RootId
@@ -118,12 +117,12 @@ private fun InspectorHeader(
             )
             if (root != null && scope == InspectorScope.IN_TRACK) {
                 FamiliarityRing(
-                    stage = res.planStage,
+                    stage = res.stage,
                     ratio = res.familiarityRatio,
                 )
-                PlanStagePill(res.planStage)
-            } else if (root != null && res.stage != MasteryStage.UNSEEN) {
-                MasteryPill(res.stage)
+                PlanStagePill(res.stage)
+            } else if (root != null && res.stage.isKnown) {
+                PlanStagePill(res.stage)
             }
         }
         if (root != null) {
@@ -160,9 +159,12 @@ private fun DispositionActionRow(
     val res = inspector.resolution
     val allowIgnore = inspector.scope == InspectorScope.IN_TRACK
     val btnPad = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-    val canReset = res.disposition != WordDisposition.AUTO ||
-        res.stage == MasteryStage.MASTERED
-    val resetLabel = if (allowIgnore) "恢复待学" else "取消熟知"
+    val canReset = res.stage != PlanStage.UNSEEN
+    val resetLabel = when {
+        allowIgnore -> "恢复待学"
+        res.disposition == WordDisposition.MASTERED -> "取消熟知"
+        else -> "重置进度"
+    }
     val applyDisp: (WordDisposition) -> Unit = { disp ->
         viewModel.setWordsDisposition(setOf(rootId), disp)
     }
@@ -170,7 +172,7 @@ private fun DispositionActionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (res.planStage != PlanStage.MASTERED) {
+        if (res.stage != PlanStage.MASTERED) {
             FilledTonalButton(
                 onClick = { applyDisp(WordDisposition.MASTERED) },
                 modifier = Modifier.weight(1f),
@@ -190,7 +192,7 @@ private fun DispositionActionRow(
             ) {
                 Text(text = "移出词书")
             }
-        } else if (allowIgnore && res.planStage != PlanStage.IGNORED) {
+        } else if (allowIgnore && res.stage != PlanStage.IGNORED) {
             OutlinedButton(
                 onClick = { applyDisp(WordDisposition.IGNORED) },
                 modifier = Modifier.weight(1f),

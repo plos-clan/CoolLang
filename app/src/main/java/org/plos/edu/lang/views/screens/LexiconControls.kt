@@ -41,13 +41,14 @@ import org.plos.edu.lang.views.widgets.SymbolIcon
 @Composable
 fun LexiconSummaryToolbar(
     activeTrack: StudyTrack,
-    selectedTotal: Int,
     sort: LexiconSort,
+    onOpenCatalog: () -> Unit,
     viewModel: MainViewModel,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val barMod = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 14.dp, vertical = 6.dp)
+        .padding(start = 8.dp, end = 14.dp, top = 5.dp, bottom = 5.dp)
     val onCycleSort = {
         viewModel.modifyLexiconFilter { it.copy(sort = it.sort.next()) }
     }
@@ -63,16 +64,31 @@ fun LexiconSummaryToolbar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "${activeTrack.title} · 已选 $selectedTotal 词",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 8.dp),
-        )
+        val switcherMod = Modifier
+            .weight(1f, fill = false)
+            .padding(end = 8.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onOpenCatalog)
+            .padding(horizontal = 6.dp, vertical = 5.dp)
+        Row(
+            modifier = switcherMod,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = activeTrack.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            SymbolIcon(
+                icon = AppIcon.COLLAPSED,
+                modifier = Modifier.size(18.dp),
+                tint = scheme.onSurfaceVariant,
+            )
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,

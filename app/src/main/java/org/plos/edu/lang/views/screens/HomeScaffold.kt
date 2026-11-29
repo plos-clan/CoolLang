@@ -68,10 +68,9 @@ private fun HomeTopBar(
     onNavigate: (AppRoute) -> Unit,
     viewModel: MainViewModel,
 ) {
-    val langName = uiState.workspace?.activeProfile?.localizedName ?: "CoolLang"
     TopAppBar(
         expandedHeight = COMPACT_TOP_BAR_HEIGHT,
-        title = { TopBarTitle("$langName · ${activeTab.label}") },
+        title = { TopBarTitle(activeTab.label) },
         actions = {
             HomeTopBarActions(activeTab, uiState, onNavigate, viewModel)
         },
@@ -148,7 +147,9 @@ private fun HomeTabBody(
             }
         }
         HomeTab.INSIGHTS -> Insights(viewModel)
-        HomeTab.LEXICON -> Lexicon(viewModel)
+        HomeTab.LEXICON -> {
+            Lexicon(viewModel) { onNavigate(AppRoute.TrackCatalog) }
+        }
     }
 }
 
@@ -194,9 +195,6 @@ private fun HomeTopBarActions(
                 viewModel.modifyLexiconFilter { it.toggledSearch() }
             }
             IconButton(onClick = toggleSearch) { SymbolIcon(searchIcon) }
-            IconButton(onClick = { onNavigate(AppRoute.TrackCatalog) }) {
-                SymbolIcon(AppIcon.SHELF)
-            }
         }
         HomeTab.INSIGHTS -> Unit
     }

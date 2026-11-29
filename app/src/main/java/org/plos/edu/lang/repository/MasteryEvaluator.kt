@@ -10,13 +10,11 @@ import org.plos.edu.lang.engine.DifficultyScore
 import org.plos.edu.lang.engine.ForecastSimInput
 import org.plos.edu.lang.engine.LearnerPreferences
 import org.plos.edu.lang.engine.MasterySnapshot
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.MemoryScheduler
 import org.plos.edu.lang.engine.MemoryState
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.ProgressAnalytics
 import org.plos.edu.lang.engine.RawLogSample
-import org.plos.edu.lang.engine.ReviewGrade
 import org.plos.edu.lang.engine.RootEntry
 import org.plos.edu.lang.engine.RootId
 import org.plos.edu.lang.engine.SessionPlanResult
@@ -26,12 +24,14 @@ import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.engine.TimelineProjector
 import org.plos.edu.lang.engine.WordDisposition
 
+private const val FULL_FAMILIARITY_DAYS: Double = 60.0
+
 private val STABILITY_LABELS: List<String> = listOf(
     "<1 天",
-    "1~3 天",
-    "4~7 天",
-    "8~20 天",
-    "21 天+",
+    "1~7 天",
+    "8~30 天",
+    "1~3 月",
+    "3 月+",
 )
 
 data class MasteryEvalInput(
@@ -70,10 +70,10 @@ class MasteryEvaluator @Inject constructor(
     fun evaluateMastery(input: MasteryEvalInput): MasterySnapshot {
         val roots = input.roots
         val byRoot = input.states.groupBy { RootId(it.rootId) }
-        val stageMap = HashMap<RootId, MasteryStage>(roots.size)
+        val stageMap = HashMap<RootId, PlanStage>(roots.size)
         val stabilityMap = HashMap<RootId, Double>(roots.size)
         val familiarityMap = HashMap<RootId, Float>(roots.size)
-        val logDenom = ln(MasteryStage.MASTERED_DAYS + 1.0)
+        val logDenom = ln(FULL_FAMILIARITY_DAYS + 1.0)
         for (root in roots) {
             val disp = input.dispositions[root.id] ?: WordDisposition.AUTO
             val linked = byRoot[root.id].orEmpty().filter { it.reps > 0 }
@@ -90,26 +90,15 @@ class MasteryEvaluator @Inject constructor(
                 avgS90 = s90Sum / linked.size
                 avgR = rSum / linked.size
             }
-            if (disp == WordDisposition.MASTERED) {
-                stageMap[root.id] = MasteryStage.MASTERED
-                stabilityMap[root.id] = avgS90
-                familiarityMap[root.id] = 1f
-            } else if (linked.isEmpty()) {
-                stageMap[root.id] = MasteryStage.UNSEEN
-                stabilityMap[root.id] = 0.0
-                familiarityMap[root.id] = 0f
-            } else {
-                val stage = MasteryStage.fromStability(avgS90, true)
-                val sProgress = min(1.0, ln(1.0 + avgS90) / logDenom)
-                val rawFam = if (stage == MasteryStage.MASTERED) {
-                    0.88 + 0.12 * avgR
-                } else {
-                    (0.15 + 0.73 * sProgress) * (0.45 + 0.55 * avgR)
-                }
-                stageMap[root.id] = stage
-                stabilityMap[root.id] = avgS90
-                familiarityMap[root.id] = rawFam.toFloat().coerceIn(0.08f, 1f)
-            }
+            val stage = PlanStage.resolve(disp, linked.isNotEmpty())
+            stageMap[root.id] = stage
+            stabilityMap[root.id] = avgS90
+            familiarityMap[root.id] = computeFamiliarity(
+                stage = stage,
+                avgS90 = avgS90,
+                avgR = avgR,
+                logDenom = logDenom,
+            )
         }
         return MasterySnapshot(
             stages = stageMap,
@@ -117,6 +106,21 @@ class MasteryEvaluator @Inject constructor(
             familiarities = familiarityMap,
             dispositions = input.dispositions,
         )
+    }
+
+    private fun computeFamiliarity(
+        stage: PlanStage,
+        avgS90: Double,
+        avgR: Double,
+        logDenom: Double,
+    ): Float = when (stage) {
+        PlanStage.MASTERED -> 1f
+        PlanStage.LEARNING -> {
+            val sProgress = min(1.0, ln(1.0 + avgS90) / logDenom)
+            val raw = (0.12 + 0.88 * sProgress) * (0.45 + 0.55 * avgR)
+            raw.toFloat().coerceIn(0.08f, 1f)
+        }
+        PlanStage.UNSEEN, PlanStage.IGNORED -> 0f
     }
 
     fun evaluateAnalytics(input: AnalyticsEvalInput): ProgressAnalytics {
@@ -127,22 +131,20 @@ class MasteryEvaluator @Inject constructor(
         var ignored = 0
         val stabCounts = IntArray(5)
         for (rootId in input.activeTrack.rootIds) {
-            when (mastery.planStageOf(rootId)) {
+            val stage = mastery.stageOf(rootId)
+            when (stage) {
                 PlanStage.UNSEEN -> unseen++
                 PlanStage.LEARNING -> learning++
                 PlanStage.MASTERED -> mastered++
                 PlanStage.IGNORED -> ignored++
             }
-            val isAutoSeen = mastery.dispositionOf(rootId) ==
-                WordDisposition.AUTO &&
-                mastery.stageOf(rootId) != MasteryStage.UNSEEN
-            if (isAutoSeen) {
+            if (stage == PlanStage.LEARNING) {
                 val days = mastery.stabilityOf(rootId)
                 val bucketIdx = when {
                     days < 1.0 -> 0
-                    days < 4.0 -> 1
-                    days < 8.0 -> 2
-                    days < 21.0 -> 3
+                    days < 8.0 -> 1
+                    days < 31.0 -> 2
+                    days < 91.0 -> 3
                     else -> 4
                 }
                 stabCounts[bucketIdx]++
@@ -177,8 +179,6 @@ class MasteryEvaluator @Inject constructor(
         val stabilityBars = STABILITY_LABELS.mapIndexed { idx, range ->
             StabilityBucket(rangeLabel = range, wordCount = stabCounts[idx])
         }
-        val logs = input.reviewLogs
-        val recallRate = computeSubsequentRecallRate(logs)
         return ProgressAnalytics(
             unseenCount = unseen,
             learningCount = learning,
@@ -186,38 +186,11 @@ class MasteryEvaluator @Inject constructor(
             ignoredCount = ignored,
             selectedCount = unseen + learning + mastered,
             trackTotalCount = input.activeTrack.rootIds.size,
-            actualRecallRate = recallRate,
-            targetRetention = prefs.retention.value,
-            totalReviewsLogged = logs.size,
             deferredDueCount = input.sessionPlan.deferredDueCount,
             estimatedFinishDays = projection.estimatedFinishDays,
             historyBars = projection.historyBars,
             forecastBars = projection.forecastBars,
             stabilityBuckets = stabilityBars,
         )
-    }
-
-    private fun computeSubsequentRecallRate(
-        logs: List<ReviewLogEntity>,
-    ): Double? {
-        if (logs.isEmpty()) return null
-        val firstStampByCard = HashMap<String, Long>()
-        for (entry in logs) {
-            val prevMin = firstStampByCard[entry.cardId]
-            if (prevMin == null || entry.reviewedAtMs < prevMin) {
-                firstStampByCard[entry.cardId] = entry.reviewedAtMs
-            }
-        }
-        var total = 0
-        var passed = 0
-        for (entry in logs) {
-            val firstStamp = firstStampByCard[entry.cardId]
-            if (entry.reviewedAtMs > (firstStamp ?: entry.reviewedAtMs)) {
-                total++
-                if (entry.gradeCode != ReviewGrade.AGAIN.code) passed++
-            }
-        }
-        if (total == 0) return null
-        return passed.toDouble() / total.toDouble()
     }
 }

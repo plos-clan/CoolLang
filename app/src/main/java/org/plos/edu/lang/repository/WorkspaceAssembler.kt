@@ -12,6 +12,7 @@ import org.plos.edu.lang.database.TrackEntity
 import org.plos.edu.lang.database.UnitEntity
 import org.plos.edu.lang.database.WordDispositionEntity
 import org.plos.edu.lang.engine.CardId
+import org.plos.edu.lang.engine.CardPhase
 import org.plos.edu.lang.engine.ExampleItem
 import org.plos.edu.lang.engine.LanguageProfile
 import org.plos.edu.lang.engine.LearnerPreferences
@@ -368,12 +369,14 @@ class WorkspaceAssembler @Inject constructor(
             dayStartEpochMs = dayStartMs,
             retention = ctx.retention,
         )
+        val phase = priorState?.phaseOn(dayStartMs) ?: CardPhase.NEW
         val card = StudyCard(
             id = record.cardId,
             unit = unit,
             root = root,
             familyMembers = pack.membersByRoot[root.id].orEmpty(),
             state = priorState,
+            phase = phase,
             preview = scheduler.preview(schedCtx),
         )
         return UndoPreview(card = card, restoration = record.toRestoration())

@@ -103,7 +103,7 @@ class RuleLexiconMorphologyEngine(
                     rawText = punctText,
                     lookupWord = "",
                     rootId = null,
-                    stage = MasteryStage.MASTERED,
+                    stage = PlanStage.MASTERED,
                 )
                 slices.add(punctSlice)
                 cursor = punctEnd
@@ -235,14 +235,11 @@ class RuleLexiconMorphologyEngine(
         mastery: MasterySnapshot,
     ): RootOverview {
         val members = membersByRoot[root.id].orEmpty()
-        val stage = mastery.stageOf(root.id)
-        val disp = mastery.dispositionOf(root.id)
         return RootOverview(
             root = root,
             members = members,
-            stage = stage,
-            disposition = disp,
-            planStage = PlanStage.resolve(disp, stage),
+            stage = mastery.stageOf(root.id),
+            disposition = mastery.dispositionOf(root.id),
             stabilityDays = mastery.stabilityOf(root.id),
             familiarityRatio = mastery.familiarityOf(root.id),
         )
@@ -268,8 +265,6 @@ class RuleLexiconMorphologyEngine(
         mastery: MasterySnapshot,
     ): WordResolution {
         val rootId = spec.rootId
-        val stage = mastery.stageOf(rootId)
-        val disp = mastery.dispositionOf(rootId)
         return WordResolution(
             surface = spec.surface,
             root = rootById[rootId],
@@ -277,9 +272,8 @@ class RuleLexiconMorphologyEngine(
             breakdown = spec.breakdown,
             appliedRule = rule,
             familyMembers = membersByRoot[rootId].orEmpty(),
-            stage = stage,
-            disposition = disp,
-            planStage = PlanStage.resolve(disp, stage),
+            stage = mastery.stageOf(rootId),
+            disposition = mastery.dispositionOf(rootId),
             familiarityRatio = mastery.familiarityOf(rootId),
         )
     }
@@ -436,9 +430,8 @@ class RuleLexiconMorphologyEngine(
         breakdown = surface,
         appliedRule = null,
         familyMembers = emptyList(),
-        stage = MasteryStage.UNSEEN,
+        stage = PlanStage.UNSEEN,
         disposition = WordDisposition.AUTO,
-        planStage = PlanStage.UNSEEN,
         familiarityRatio = 0f,
     )
 

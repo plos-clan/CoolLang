@@ -212,7 +212,7 @@ data class LexiconFilter(
         val sortedIn = sortItems(result.inTrack)
         val isSearching = query.isNotBlank()
         if (!isSearching && sortedIn.isEmpty()) return emptyList()
-        val byGroup = sortedIn.groupBy { LexiconGroup.fromStage(it.planStage) }
+        val byGroup = sortedIn.groupBy { LexiconGroup.fromStage(it.stage) }
         val customBook = workspace.activeTrack.isCustom
         val sections = ArrayList<LexiconSection>(5)
         for (group in LexiconGroup.IN_TRACK_ORDER) {

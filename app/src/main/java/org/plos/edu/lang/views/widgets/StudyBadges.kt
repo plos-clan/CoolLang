@@ -3,6 +3,7 @@ package org.plos.edu.lang.views.widgets
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,7 +40,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.SentenceContrast
 import org.plos.edu.lang.views.model.MainViewModel
@@ -169,7 +171,7 @@ fun FamiliarityRing(
                 )
             }
             PlanStage.LEARNING -> {
-                val sweep = (ratio * 360f).coerceIn(42f, 336f)
+                val sweep = (ratio * 360f).coerceIn(42f, 360f)
                 drawArc(
                     color = activeArcColor,
                     startAngle = -90f,
@@ -192,34 +194,6 @@ fun FamiliarityRing(
             }
             PlanStage.UNSEEN -> Unit
         }
-    }
-}
-
-@Composable
-fun MasteryPill(stage: MasteryStage) {
-    val scheme = MaterialTheme.colorScheme
-    val study = MaterialTheme.studyColors
-    val containerColor = when (stage) {
-        MasteryStage.UNSEEN -> scheme.surfaceVariant
-        MasteryStage.LEARNING -> study.green.bright.copy(alpha = 0.16f)
-        MasteryStage.MASTERED -> study.green.mastered.copy(alpha = 0.16f)
-    }
-    val textColor = when (stage) {
-        MasteryStage.UNSEEN -> scheme.onSurfaceVariant
-        MasteryStage.LEARNING -> study.pillText.learning
-        MasteryStage.MASTERED -> study.pillText.mastered
-    }
-    val pad = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-    Surface(
-        color = containerColor,
-        contentColor = textColor,
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        Text(
-            text = stage.label,
-            modifier = pad,
-            style = MaterialTheme.typography.labelSmall,
-        )
     }
 }
 
@@ -250,6 +224,42 @@ fun PlanStagePill(stage: PlanStage) {
             modifier = pad,
             style = MaterialTheme.typography.labelSmall,
         )
+    }
+}
+
+@Composable
+fun TrackProgressBar(
+    learningRatio: Float,
+    masteredRatio: Float,
+    height: Dp,
+) {
+    val study = MaterialTheme.studyColors
+    val learn = learningRatio.coerceIn(0f, 1f)
+    val mast = masteredRatio.coerceIn(0f, 1f - learn)
+    val rem = (1f - learn - mast).coerceAtLeast(0f)
+    val barMod = Modifier
+        .fillMaxWidth()
+        .height(height)
+        .clip(CircleShape)
+        .background(study.green.pending)
+    Row(modifier = barMod) {
+        if (learn > 0f) {
+            val lMod = Modifier
+                .weight(learn)
+                .fillMaxHeight()
+                .background(study.green.bright)
+            Box(modifier = lMod)
+        }
+        if (mast > 0f) {
+            val mMod = Modifier
+                .weight(mast)
+                .fillMaxHeight()
+                .background(study.green.mastered)
+            Box(modifier = mMod)
+        }
+        if (rem > 0f) {
+            Spacer(modifier = Modifier.weight(rem))
+        }
     }
 }
 

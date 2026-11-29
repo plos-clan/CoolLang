@@ -1,0 +1,4 @@
+Initial 1.0.0 release:
+- Offline wordbooks, graded passages, and language pack import
+- FSRS v7 review scheduling, tap-to-lookup reader, and TTS playback
+- Custom wordbooks, text word extraction, and local backup

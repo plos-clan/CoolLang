@@ -52,7 +52,7 @@ fun NewWordOrderCard(
             .queryLexicon(track, "", workspace.mastery)
             .inTrack
             .asSequence()
-            .filter { it.planStage == PlanStage.UNSEEN }
+            .filter { it.stage == PlanStage.UNSEEN }
             .take(4)
             .map { it.root.lemma }
             .toList()

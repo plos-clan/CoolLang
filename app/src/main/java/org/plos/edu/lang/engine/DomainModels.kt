@@ -11,7 +11,14 @@ data class MemoryState(
     val lastReviewEpochMs: Long,
     val reps: Int,
     val lapses: Int,
-)
+) {
+    fun phaseOn(dayStartMs: Long): CardPhase {
+        if (reps <= 0) return CardPhase.NEW
+        val intraday = lastReviewEpochMs >= dayStartMs ||
+            longStability.value < 1.0
+        return if (intraday) CardPhase.LEARNING else CardPhase.REVIEW
+    }
+}
 
 data class GradeOption(
     val grade: ReviewGrade,
@@ -125,7 +132,7 @@ data class TokenSlice(
     val rawText: String,
     val lookupWord: String,
     val rootId: RootId?,
-    val stage: MasteryStage,
+    val stage: PlanStage,
 )
 
 data class WordResolution(
@@ -135,30 +142,28 @@ data class WordResolution(
     val breakdown: String,
     val appliedRule: AffixRule?,
     val familyMembers: List<LexemeEntry>,
-    val stage: MasteryStage,
+    val stage: PlanStage,
     val disposition: WordDisposition,
-    val planStage: PlanStage,
     val familiarityRatio: Float,
 )
 
 data class RootOverview(
     val root: RootEntry,
     val members: List<LexemeEntry>,
-    val stage: MasteryStage,
+    val stage: PlanStage,
     val disposition: WordDisposition,
-    val planStage: PlanStage,
     val stabilityDays: Double,
     val familiarityRatio: Float,
 )
 
 data class MasterySnapshot(
-    val stages: Map<RootId, MasteryStage>,
+    val stages: Map<RootId, PlanStage>,
     val stabilities: Map<RootId, Double>,
     val familiarities: Map<RootId, Float>,
     val dispositions: Map<RootId, WordDisposition> = emptyMap(),
 ) {
-    fun stageOf(rootId: RootId): MasteryStage =
-        stages[rootId] ?: MasteryStage.UNSEEN
+    fun stageOf(rootId: RootId): PlanStage =
+        stages[rootId] ?: PlanStage.UNSEEN
 
     fun stabilityOf(rootId: RootId): Double = stabilities[rootId] ?: 0.0
 
@@ -166,9 +171,6 @@ data class MasterySnapshot(
 
     fun dispositionOf(rootId: RootId): WordDisposition =
         dispositions[rootId] ?: WordDisposition.AUTO
-
-    fun planStageOf(rootId: RootId): PlanStage =
-        PlanStage.resolve(dispositionOf(rootId), stageOf(rootId))
 }
 
 data class LexiconSearchResult(
@@ -264,6 +266,7 @@ data class StudyCard(
     val root: RootEntry,
     val familyMembers: List<LexemeEntry>,
     val state: MemoryState?,
+    val phase: CardPhase,
     val preview: SchedulePreview,
 )
 
@@ -276,11 +279,7 @@ data class LearnedTodayItem(
     val unit: StudyUnit,
     val root: RootEntry,
     val familyMembers: List<LexemeEntry>,
-    val stage: MasteryStage,
-    val stabilityDays: Double,
-    val familiarityRatio: Float,
-    val isNewlyIntroduced: Boolean,
-    val lastReviewedAtMs: Long,
+    val kind: TodayStudyKind,
 )
 
 data class PassageLine(
@@ -331,13 +330,12 @@ data class PassageSearchHit(
 
 data class HistoryDayBar(
     val dayLabel: String,
-    val easyCount: Int,
     val goodCount: Int,
     val hardCount: Int,
     val againCount: Int,
 ) {
     val totalCount: Int
-        get() = easyCount + goodCount + hardCount + againCount
+        get() = goodCount + hardCount + againCount
 }
 
 data class ForecastDayBar(
@@ -362,9 +360,6 @@ data class ProgressAnalytics(
     val ignoredCount: Int,
     val selectedCount: Int,
     val trackTotalCount: Int,
-    val actualRecallRate: Double?,
-    val targetRetention: Double,
-    val totalReviewsLogged: Int,
     val deferredDueCount: Int,
     val estimatedFinishDays: Int,
     val historyBars: List<HistoryDayBar>,
@@ -451,44 +446,3 @@ data class StudyPacePlan private constructor(
         }
     }
 }
-
-sealed interface PreferenceMutation {
-    data class Theme(val value: String) : PreferenceMutation
-    data class StudyPace(val plan: StudyPacePlan) : PreferenceMutation
-    data class TrackWordOrder(
-        val trackKey: String,
-        val order: NewWordOrder,
-    ) : PreferenceMutation
-    data object ReshuffleNewWords : PreferenceMutation
-    data class SpeechRate(val rate: Float) : PreferenceMutation
-    data class AutoPlayAudio(val enabled: Boolean) : PreferenceMutation
-    data class TtsEngine(val pkg: String) : PreferenceMutation
-}
-
-data class CustomPassageDraft(
-    val langCode: LangCode,
-    val title: String,
-    val rawBody: String,
-    val editId: PassageId? = null,
-)
-
-enum class TrackMembershipOp { ADD, REMOVE }
-
-data class CustomTrackDraft(
-    val langCode: LangCode,
-    val title: String,
-    val initialRootIds: List<RootId> = emptyList(),
-)
-
-data class TrackWordsMutation(
-    val langCode: LangCode,
-    val trackId: TrackId,
-    val rootIds: Collection<RootId>,
-    val op: TrackMembershipOp,
-)
-
-data class ExtractCommitSpec(
-    val targetTrackId: TrackId?,
-    val newTitle: String,
-    val rootIds: List<RootId>,
-)

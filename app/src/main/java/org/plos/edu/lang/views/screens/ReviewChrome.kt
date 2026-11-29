@@ -264,7 +264,7 @@ private fun GradeButtonCell(
     val scheme = MaterialTheme.colorScheme
     val accentColor = MaterialTheme.studyColors.gradeTextColor(option.grade)
     val border = if (outlined) BorderStroke(1.8.dp, scheme.primary) else null
-    val pad = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
+    val pad = PaddingValues(horizontal = 4.dp, vertical = 5.dp)
     val weight = if (outlined) FontWeight.Bold else FontWeight.SemiBold
     FilledTonalButton(
         onClick = onSelect,

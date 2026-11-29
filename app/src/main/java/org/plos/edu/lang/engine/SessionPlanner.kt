@@ -229,12 +229,14 @@ class SessionPlanner @Inject constructor(
         )
         val preview = scheduler.preview(ctx)
         val members = input.membersByRoot[seed.root.id].orEmpty()
+        val phase = seed.state?.phaseOn(input.dayStartMs) ?: CardPhase.NEW
         return StudyCard(
             id = seed.cardId,
             unit = seed.unit,
             root = seed.root,
             familyMembers = members,
             state = seed.state,
+            phase = phase,
             preview = preview,
         )
     }

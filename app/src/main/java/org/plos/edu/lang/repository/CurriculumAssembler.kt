@@ -12,7 +12,6 @@ import org.plos.edu.lang.engine.ExampleItem
 import org.plos.edu.lang.engine.ImmersionPassage
 import org.plos.edu.lang.engine.LearnedTodayItem
 import org.plos.edu.lang.engine.MasterySnapshot
-import org.plos.edu.lang.engine.MasteryStage
 import org.plos.edu.lang.engine.PassageId
 import org.plos.edu.lang.engine.PassageLine
 import org.plos.edu.lang.engine.ReadingBookmark
@@ -21,6 +20,7 @@ import org.plos.edu.lang.engine.RuleId
 import org.plos.edu.lang.engine.SentenceContrast
 import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.engine.StudyUnit
+import org.plos.edu.lang.engine.TodayStudyKind
 import org.plos.edu.lang.engine.UnitId
 import org.plos.edu.lang.engine.WordDisposition
 import org.plos.edu.lang.engine.WordSenses
@@ -59,7 +59,7 @@ private class PassageTokenCounter(
             val rid = slice.rootId ?: continue
             if (slice.lookupWord.isEmpty()) continue
             totalTokens++
-            if (slice.stage != MasteryStage.UNSEEN) knownTokens++
+            if (slice.stage.isKnown) knownTokens++
             if (canIndex && rid !in concordance) {
                 concordance[rid] = ExampleItem(
                     text = row.text,
@@ -214,9 +214,11 @@ class CurriculumAssembler @Inject constructor(
             entity.id to toStudyUnit(pack, entity, concordance)
         }
         val stateById = progress.cardStates.associateBy { it.cardId }
-        val mastery = spec.mastery
-        val items = ArrayList<LearnedTodayItem>(logsByCard.size)
-        for ((rawCardId, cardLogs) in logsByCard) {
+        val sortedEntries = logsByCard.entries.sortedByDescending { (_, logs) ->
+            logs.maxOf { it.reviewedAtMs }
+        }
+        val items = ArrayList<LearnedTodayItem>(sortedEntries.size)
+        for ((rawCardId, cardLogs) in sortedEntries) {
             val parsed = CardId(rawCardId).parse() ?: continue
             val synRoot = UnitId(parsed.unitId).synthesizedRootId()
             val unit = unitById[parsed.unitId] ?: synRoot?.let {
@@ -224,19 +226,19 @@ class CurriculumAssembler @Inject constructor(
             } ?: continue
             val root = pack.rootMap[unit.targetRootId] ?: continue
             val totalReps = stateById[rawCardId]?.reps ?: cardLogs.size
+            val kind = if (cardLogs.size >= totalReps) {
+                TodayStudyKind.NEW
+            } else {
+                TodayStudyKind.REVIEW
+            }
             val item = LearnedTodayItem(
                 unit = unit,
                 root = root,
                 familyMembers = pack.membersByRoot[root.id].orEmpty(),
-                stage = mastery.stageOf(root.id),
-                stabilityDays = mastery.stabilityOf(root.id),
-                familiarityRatio = mastery.familiarityOf(root.id),
-                isNewlyIntroduced = cardLogs.size >= totalReps,
-                lastReviewedAtMs = cardLogs.maxOf { it.reviewedAtMs },
+                kind = kind,
             )
             items.add(item)
         }
-        items.sortByDescending { it.lastReviewedAtMs }
         return items
     }
 

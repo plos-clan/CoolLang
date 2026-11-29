@@ -3,7 +3,7 @@ package org.plos.edu.lang
 object Constants {
     const val PACK_ASSET_DIR = "packs"
     const val DATABASE_NAME = "database"
-    const val DEFAULT_LANG = "id"
+    const val DEFAULT_LANG = "en"
     const val DEFAULT_THEME = "default"
     const val DEFAULT_RETENTION = 0.90
     const val DEFAULT_DAILY_NEW = 15

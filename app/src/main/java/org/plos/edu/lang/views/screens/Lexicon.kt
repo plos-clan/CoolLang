@@ -91,7 +91,10 @@ private data class SectionListRenderSpec(
 )
 
 @Composable
-fun Lexicon(viewModel: MainViewModel) {
+fun Lexicon(
+    viewModel: MainViewModel,
+    onOpenCatalog: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val workspace = state.workspace ?: return
     val filter = state.lexiconFilter
@@ -138,8 +141,8 @@ fun Lexicon(viewModel: MainViewModel) {
         } else {
             LexiconSummaryToolbar(
                 activeTrack = activeTrack,
-                selectedTotal = workspace.analytics.selectedCount,
                 sort = filter.sort,
+                onOpenCatalog = onOpenCatalog,
                 viewModel = viewModel,
             )
         }
@@ -290,7 +293,7 @@ private fun CompactLexiconRow(
         .heightIn(min = 46.dp)
         .combinedClickable(onClick = onRowTap, onLongClick = onRowLongPress)
         .padding(start = 16.dp, end = endPadding, top = 9.dp, bottom = 9.dp)
-    val isIgnored = overview.planStage == PlanStage.IGNORED
+    val isIgnored = overview.stage == PlanStage.IGNORED
     val lemmaColor = if (isIgnored) {
         scheme.onSurfaceVariant
     } else {
@@ -306,7 +309,7 @@ private fun CompactLexiconRow(
                 Spacer(modifier = Modifier.width(10.dp))
             }
             FamiliarityRing(
-                stage = overview.planStage,
+                stage = overview.stage,
                 ratio = overview.familiarityRatio,
             )
             Spacer(modifier = Modifier.width(16.dp))

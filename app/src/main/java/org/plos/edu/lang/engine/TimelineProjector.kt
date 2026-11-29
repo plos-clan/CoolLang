@@ -98,21 +98,18 @@ class TimelineProjector @Inject constructor(
         }
         return (0 until TIMELINE_DAYS).map { idx ->
             val label = historyDayLabel(idx)
-            var easy = 0
             var good = 0
             var hard = 0
             var again = 0
             for (entry in earliestByDayCard[idx].values) {
                 when (entry.gradeCode) {
-                    ReviewGrade.EASY.code -> easy++
-                    ReviewGrade.GOOD.code -> good++
                     ReviewGrade.HARD.code -> hard++
-                    else -> again++
+                    ReviewGrade.AGAIN.code -> again++
+                    else -> good++
                 }
             }
             HistoryDayBar(
                 dayLabel = label,
-                easyCount = easy,
                 goodCount = good,
                 hardCount = hard,
                 againCount = again,

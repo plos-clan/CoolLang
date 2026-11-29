@@ -4,16 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,14 +24,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
-import kotlin.math.roundToInt
 import org.plos.edu.lang.engine.MasterySnapshot
 import org.plos.edu.lang.engine.PlanStage
 import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.model.TrackModalActions
 import org.plos.edu.lang.views.model.TrackModalState
-import org.plos.edu.lang.views.theme.studyColors
+import org.plos.edu.lang.views.widgets.TrackProgressBar
 
 internal data class TrackStatSummary(
     val track: StudyTrack,
@@ -55,7 +50,7 @@ internal data class TrackStatSummary(
             var learning = 0
             var unseen = 0
             for (rid in track.rootIds) {
-                when (mastery.planStageOf(rid)) {
+                when (mastery.stageOf(rid)) {
                     PlanStage.MASTERED -> mastered++
                     PlanStage.LEARNING -> learning++
                     PlanStage.UNSEEN -> unseen++
@@ -120,9 +115,9 @@ internal fun TrackBookCard(
                 )
             }
             if (track.rootIds.isNotEmpty()) {
-                MiniMasteryProgressBar(masteredRatio, learningRatio)
+                TrackProgressBar(learningRatio, masteredRatio, 6.dp)
             }
-            BookCardStatsRow(item, denom) {
+            BookCardStatsRow(item) {
                 viewModel.markEntireTrackMastered(track)
             }
             if (track.isCustom) {
@@ -191,7 +186,6 @@ private fun BookCardTitleRow(
 @Composable
 private fun BookCardStatsRow(
     item: TrackStatSummary,
-    denom: Int,
     onMarkAllMastered: () -> Unit,
 ) {
     val track = item.track
@@ -199,9 +193,7 @@ private fun BookCardStatsRow(
     val statText = if (track.rootIds.isEmpty()) {
         "暂无单词 · 可粘贴文本提取或随手加词"
     } else {
-        val pct = ((item.masteredCount * 100.0) / denom).roundToInt()
-        val learningSeg = if (learnCnt > 0) " · 在学 $learnCnt" else ""
-        "熟知 ${item.masteredCount} ($pct%)$learningSeg · 待学 ${item.unseenCount}"
+        "在学 $learnCnt · 熟知 ${item.masteredCount} · 待学 ${item.unseenCount}"
     }
     val canBulkMaster = item.unseenCount + learnCnt > 0 && !track.id.isAll
     val btnPad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
@@ -281,39 +273,6 @@ private fun CustomBookActionsRow(
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.error,
             )
-        }
-    }
-}
-
-@Composable
-private fun MiniMasteryProgressBar(
-    masteredRatio: Float,
-    learningRatio: Float,
-) {
-    val study = MaterialTheme.studyColors
-    val rem = (1f - masteredRatio - learningRatio).coerceAtLeast(0f)
-    val barMod = Modifier
-        .fillMaxWidth()
-        .height(6.dp)
-        .clip(CircleShape)
-        .background(study.green.pending)
-    Row(modifier = barMod) {
-        if (masteredRatio > 0f) {
-            val mMod = Modifier
-                .weight(masteredRatio)
-                .fillMaxHeight()
-                .background(study.green.mastered)
-            Box(modifier = mMod)
-        }
-        if (learningRatio > 0f) {
-            val lMod = Modifier
-                .weight(learningRatio)
-                .fillMaxHeight()
-                .background(study.green.bright)
-            Box(modifier = lMod)
-        }
-        if (rem > 0f) {
-            Spacer(modifier = Modifier.weight(rem))
         }
     }
 }

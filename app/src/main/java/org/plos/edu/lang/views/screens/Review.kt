@@ -259,31 +259,13 @@ private fun CardTopBlock(
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = unit.headword,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-            )
-            if (unit.phoneticHint.isNotEmpty()) {
-                Text(
-                    text = unit.phoneticHint,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            SpokenVariantsRow(
-                forms = unit.variantForms,
-                styleBadge = unit.styleBadge,
-            )
-        }
+        Text(
+            text = card.phase.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -306,6 +288,28 @@ private fun CardTopBlock(
                 },
             )
         }
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = unit.headword,
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+        )
+        if (unit.phoneticHint.isNotEmpty()) {
+            Text(
+                text = unit.phoneticHint,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        SpokenVariantsRow(
+            forms = unit.variantForms,
+            styleBadge = unit.styleBadge,
+        )
     }
 }
 
@@ -414,7 +418,6 @@ private fun RevealedSection(
                 members = card.familyMembers,
                 stage = mastery.stageOf(root.id),
                 disposition = mastery.dispositionOf(root.id),
-                planStage = mastery.planStageOf(root.id),
                 stabilityDays = mastery.stabilityOf(root.id),
                 familiarityRatio = mastery.familiarityOf(root.id),
             )

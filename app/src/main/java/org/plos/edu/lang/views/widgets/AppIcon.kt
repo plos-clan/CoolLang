@@ -22,7 +22,6 @@ enum class AppIcon(@DrawableRes val resId: Int) {
     STORIES(R.drawable.ic_sym_stories),
     INSIGHTS(R.drawable.ic_sym_insights),
     LEXICON(R.drawable.ic_sym_lexicon),
-    SHELF(R.drawable.ic_sym_shelf),
     EXPAND(R.drawable.ic_sym_expand_more),
     COLLAPSED(R.drawable.ic_sym_chevron_right),
     SORT(R.drawable.ic_sym_sort),

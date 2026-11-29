@@ -19,8 +19,8 @@ android {
         applicationId = "org.plos.edu.lang"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "2.0.0"
+        versionCode = 1
+        versionName = "1.0.0"
         androidResources.localeFilters += listOf("en", "zh")
     }
     buildTypes {
@@ -29,6 +29,10 @@ android {
             isShrinkResources = true
             proguardFiles("proguard-rules.pro")
         }
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

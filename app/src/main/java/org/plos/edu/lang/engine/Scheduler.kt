@@ -23,6 +23,7 @@ private const val SUB_DAY_CUTOFF_DAYS: Double = 0.979
 private const val MIN_RELEARN_MINS: Long = 5L
 private const val SLOW_BLOCK_START: Int = 7
 private const val FAST_BLOCK_START: Int = 15
+private const val MEAN_REVERT_RATING: Int = 4
 
 private val FSRS7_DEFAULT_WEIGHTS: DoubleArray = doubleArrayOf(
     0.1104,
@@ -188,7 +189,7 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
     private fun initialTraces(grade: ReviewGrade): DualTraceState {
         val sSlow = w[grade.code - 1].coerceIn(S_MIN, S_MAX)
         val sFast = (sSlow * 0.8).coerceIn(S_MIN, S_MAX)
-        val d0 = initialDifficulty(grade)
+        val d0 = initialDifficultyAt(grade.code)
         return DualTraceState(
             sSlow = sSlow,
             sFast = sFast,
@@ -243,11 +244,6 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
         } else {
             1.0
         }
-        val easyBonus = if (step.grade == ReviewGrade.EASY) {
-            w[startIdx + 7]
-        } else {
-            1.0
-        }
         val failGrowth = (step.lastS + 1.0).pow(w[startIdx + 4]) - 1.0
         val failExp = exp((1.0 - step.retrievability) * w[startIdx + 5])
         val failS = w[startIdx + 3] * failGrowth * failExp
@@ -257,8 +253,7 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
             (11.0 - step.lastD) *
             step.lastS.pow(-w[startIdx + 1]) *
             recFactor *
-            hardPenalty *
-            easyBonus +
+            hardPenalty +
             1.0
         val successS = max(postLapse, step.lastS * sinc)
         val chosen = if (step.grade != ReviewGrade.AGAIN) {
@@ -269,8 +264,8 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
         return chosen.coerceIn(S_MIN, S_MAX)
     }
 
-    private fun initialDifficulty(grade: ReviewGrade): Double {
-        val raw = w[4] - exp(w[5] * (grade.code - 1)) + 1.0
+    private fun initialDifficultyAt(ratingCode: Int): Double {
+        val raw = w[4] - exp(w[5] * (ratingCode - 1)) + 1.0
         return raw.coerceIn(D_MIN, D_MAX)
     }
 
@@ -286,7 +281,7 @@ class FsrsScheduler @Inject constructor() : MemoryScheduler() {
             rawDelta
         }
         val damped = lastD + (10.0 - lastD) * scaledDelta / 9.0
-        val anchor = initialDifficulty(ReviewGrade.EASY)
+        val anchor = initialDifficultyAt(MEAN_REVERT_RATING)
         val reverted = anchor * 0.01 + damped * 0.99
         return reverted.coerceIn(D_MIN, D_MAX)
     }

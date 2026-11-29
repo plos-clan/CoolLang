@@ -120,7 +120,7 @@ private class ExtractorDraft(
         if (rid in manualOn) return true
         if (rid in manualOff) return false
         if (rid in targetExistingIds) return false
-        if (excludeMastered && item.planStage == PlanStage.MASTERED) {
+        if (excludeMastered && item.stage == PlanStage.MASTERED) {
             return false
         }
         if (excludeBasic && item.root.frequencyRank <= BASIC_RANK_CUTOFF) {
@@ -448,7 +448,7 @@ private fun ExtractedWordRow(
         )
         val statusTag = when {
             alreadyInBook -> "已在书内" to scheme.primary
-            item.planStage == PlanStage.MASTERED -> "已熟知" to scheme.outline
+            item.stage == PlanStage.MASTERED -> "已熟知" to scheme.outline
             else -> null
         }
         if (statusTag != null) {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -35,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 import org.plos.edu.lang.engine.LearnerPreferences
@@ -44,6 +41,7 @@ import org.plos.edu.lang.engine.StabilityBucket
 import org.plos.edu.lang.engine.StudyTrack
 import org.plos.edu.lang.views.model.MainViewModel
 import org.plos.edu.lang.views.theme.studyColors
+import org.plos.edu.lang.views.widgets.TrackProgressBar
 
 private data class BarDatum(
     val label: String,
@@ -92,9 +90,8 @@ private fun ActiveTrackPlanCard(
     val scheme = MaterialTheme.colorScheme
     val study = MaterialTheme.studyColors
     val total = max(1, analytics.selectedCount)
-    val masteredRatio = analytics.masteredCount.toFloat() / total
     val learningRatio = analytics.learningCount.toFloat() / total
-    val unseenRatio = analytics.unseenCount.toFloat() / total
+    val masteredRatio = analytics.masteredCount.toFloat() / total
     val newLim = preferences.dailyNewLimit
     val capDesc = if (preferences.dailyTotalCap.isUnlimited) {
         "每日 $newLim 新词"
@@ -107,9 +104,9 @@ private fun ActiveTrackPlanCard(
             "按$capDesc，预计约 $days 天学完本词书剩余新词"
         }
         analytics.learningCount > 0 -> {
-            "新词已全部引入，剩余 ${analytics.learningCount} 词正在滚动巩固"
+            "本词书新词已全部学完，当前按期复习巩固中"
         }
-        else -> "当前词书计划内词汇已全部掌握"
+        else -> "本词书词汇已全部标为熟知"
     }
     val innerMod = Modifier.fillMaxWidth().padding(16.dp)
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -131,18 +128,18 @@ private fun ActiveTrackPlanCard(
                     color = scheme.onSurface,
                 )
             }
-            StackedMasteryBar(masteredRatio, learningRatio, unseenRatio)
+            TrackProgressBar(learningRatio, masteredRatio, 12.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StageTableRow(
-                    dotColor = study.green.mastered,
-                    label = "熟知",
-                    count = analytics.masteredCount,
-                    total = total,
-                )
                 StageTableRow(
                     dotColor = study.green.bright,
                     label = "在学",
                     count = analytics.learningCount,
+                    total = total,
+                )
+                StageTableRow(
+                    dotColor = study.green.mastered,
+                    label = "熟知",
+                    count = analytics.masteredCount,
                     total = total,
                 )
                 StageTableRow(
@@ -161,8 +158,6 @@ private fun ActiveTrackPlanCard(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            HorizontalDivider()
-            RetentionMetricFooter(analytics)
         }
     }
 }
@@ -177,7 +172,7 @@ private fun TrackPlanHeader(activeTrack: StudyTrack) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "当前词书 · ${activeTrack.category}",
+                text = "当前词书",
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.primary,
             )
@@ -192,43 +187,6 @@ private fun TrackPlanHeader(activeTrack: StudyTrack) {
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun StackedMasteryBar(
-    masteredRatio: Float,
-    learningRatio: Float,
-    unseenRatio: Float,
-) {
-    val study = MaterialTheme.studyColors
-    val barMod = Modifier
-        .fillMaxWidth()
-        .height(12.dp)
-        .clip(CircleShape)
-        .background(study.green.pending)
-    Row(modifier = barMod) {
-        if (masteredRatio > 0f) {
-            val segMod = Modifier
-                .weight(masteredRatio)
-                .fillMaxHeight()
-                .background(study.green.mastered)
-            Box(modifier = segMod)
-        }
-        if (learningRatio > 0f) {
-            val segMod = Modifier
-                .weight(learningRatio)
-                .fillMaxHeight()
-                .background(study.green.bright)
-            Box(modifier = segMod)
-        }
-        if (unseenRatio > 0f) {
-            val segMod = Modifier
-                .weight(unseenRatio)
-                .fillMaxHeight()
-                .background(study.green.pending)
-            Box(modifier = segMod)
-        }
     }
 }
 
@@ -265,46 +223,6 @@ private fun StageTableRow(
 }
 
 @Composable
-private fun RetentionMetricFooter(analytics: ProgressAnalytics) {
-    val scheme = MaterialTheme.colorScheme
-    val targetPct = (analytics.targetRetention * 100.0).roundToInt()
-    val recallValue = analytics.actualRecallRate?.let { rate ->
-        String.format(Locale.US, "%.1f%%", rate * 100.0)
-    } ?: "暂无"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        MetricCell("实际回忆率", recallValue)
-        MetricCell("目标留存率", "$targetPct%")
-        MetricCell("累计复习", "${analytics.totalReviewsLogged} 次")
-    }
-    if (analytics.actualRecallRate == null) {
-        Text(
-            text = "进入次轮复习检验后将自动统计实际回忆率",
-            style = MaterialTheme.typography.labelSmall,
-            color = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun MetricCell(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.Start) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun StabilityLadderCard(buckets: List<StabilityBucket>) {
     val scheme = MaterialTheme.colorScheme
     val study = MaterialTheme.studyColors
@@ -321,7 +239,7 @@ private fun StabilityLadderCard(buckets: List<StabilityBucket>) {
     )
     ChartPanelCard(
         title = "记忆牢固度",
-        subtitle = "已建档 $activeTotal 词",
+        subtitle = "在学 $activeTotal 词",
         spec = BarChartSpec(bars, scheme.outlineVariant, labelStyle),
     )
 }

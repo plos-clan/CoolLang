@@ -140,7 +140,6 @@ class MainViewModel @Inject constructor(
             familyMembers = overview.members,
             stage = overview.stage,
             disposition = overview.disposition,
-            planStage = overview.planStage,
             familiarityRatio = overview.familiarityRatio,
         )
         val inspector = WordInspectorState(resolution, scope)

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +49,7 @@ import org.plos.edu.lang.views.theme.studyColors
 private data class LegendItem(
     val label: String,
     val color: Color,
+    val hint: String = "",
 )
 
 private data class StackedColumn(
@@ -91,24 +94,23 @@ fun StudyTimelineCard(
     val scheme = MaterialTheme.colorScheme
     val study = MaterialTheme.studyColors
     var modeName by rememberSaveable {
-        mutableStateOf(TimelineMode.LOAD_FORECAST.name)
+        mutableStateOf(TimelineMode.REVIEW_HISTORY.name)
     }
     val mode = TimelineMode.entries
         .firstOrNull { it.name == modeName }
-        ?: TimelineMode.LOAD_FORECAST
+        ?: TimelineMode.REVIEW_HISTORY
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         color = scheme.onSurfaceVariant,
     )
     val isForecast = mode == TimelineMode.LOAD_FORECAST
     val legend = if (isForecast) {
         listOf(
-            LegendItem("较熟", study.green.mastered),
-            LegendItem("浅记", study.green.pale),
+            LegendItem("较熟", study.green.mastered, "≥7天"),
+            LegendItem("浅记", study.green.pale, "<7天"),
             LegendItem("新学", study.green.pending),
         )
     } else {
         listOf(
-            LegendItem("简单", study.gradeColor(ReviewGrade.EASY)),
             LegendItem("认识", study.gradeColor(ReviewGrade.GOOD)),
             LegendItem("模糊", study.gradeColor(ReviewGrade.HARD)),
             LegendItem("忘记", study.gradeColor(ReviewGrade.AGAIN)),
@@ -168,12 +170,7 @@ private fun buildHistoryColumns(
     bars: List<HistoryDayBar>,
 ): List<StackedColumn> = bars.mapIndexed { idx, bar ->
     val showAxis = (idx <= 9 && idx % 2 == 1) || idx >= 11
-    val segs = intArrayOf(
-        bar.easyCount,
-        bar.goodCount,
-        bar.hardCount,
-        bar.againCount,
-    )
+    val segs = intArrayOf(bar.goodCount, bar.hardCount, bar.againCount)
     StackedColumn(bar.dayLabel, showAxis, segs)
 }
 
@@ -236,6 +233,7 @@ private fun TimelineModeSwitch(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimelineLegendRow(
     items: List<LegendItem>,
@@ -247,18 +245,24 @@ private fun TimelineLegendRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        val flowMod = Modifier
+            .weight(1f)
+            .padding(end = 8.dp)
+        FlowRow(
+            modifier = flowMod,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             for (item in items) {
-                LegendDotLabel(item, scheme.onSurfaceVariant)
+                LegendDotLabel(item, scheme.onSurfaceVariant, scheme.outline)
             }
         }
         Text(
             text = summary,
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -267,6 +271,7 @@ private fun TimelineLegendRow(
 private fun LegendDotLabel(
     item: LegendItem,
     textColor: Color,
+    hintColor: Color,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -282,6 +287,13 @@ private fun LegendDotLabel(
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
         )
+        if (item.hint.isNotEmpty()) {
+            Text(
+                text = item.hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = hintColor,
+            )
+        }
     }
 }
 

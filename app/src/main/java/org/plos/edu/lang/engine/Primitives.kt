@@ -167,7 +167,17 @@ enum class ReviewGrade(val code: Int, val title: String) {
     AGAIN(1, "忘记"),
     HARD(2, "模糊"),
     GOOD(3, "认识"),
-    EASY(4, "简单"),
+}
+
+enum class CardPhase(val label: String) {
+    NEW("新词"),
+    LEARNING("学习中"),
+    REVIEW("复习"),
+}
+
+enum class TodayStudyKind(val label: String) {
+    NEW("新学"),
+    REVIEW("复习"),
 }
 
 enum class WordDisposition(val code: Int) {
@@ -182,40 +192,23 @@ enum class WordDisposition(val code: Int) {
     }
 }
 
-enum class MasteryStage(val label: String) {
-    UNSEEN("未学"),
-    LEARNING("在学"),
-    MASTERED("已学");
-
-    companion object {
-        const val MASTERED_DAYS: Double = 21.0
-
-        fun fromStability(days: Double, seen: Boolean): MasteryStage = when {
-            !seen -> UNSEEN
-            days < MASTERED_DAYS -> LEARNING
-            else -> MASTERED
-        }
-    }
-}
-
 enum class PlanStage(val label: String) {
     LEARNING("在学"),
     UNSEEN("待学"),
     MASTERED("熟知"),
     IGNORED("未选");
 
+    val isKnown: Boolean
+        get() = this == LEARNING || this == MASTERED
+
     companion object {
         fun resolve(
             disposition: WordDisposition,
-            mastery: MasteryStage,
+            seen: Boolean,
         ): PlanStage = when (disposition) {
             WordDisposition.IGNORED -> IGNORED
             WordDisposition.MASTERED -> MASTERED
-            WordDisposition.AUTO -> when (mastery) {
-                MasteryStage.MASTERED -> MASTERED
-                MasteryStage.LEARNING -> LEARNING
-                MasteryStage.UNSEEN -> UNSEEN
-            }
+            WordDisposition.AUTO -> if (seen) LEARNING else UNSEEN
         }
     }
 }
